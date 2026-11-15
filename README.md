@@ -2,7 +2,139 @@
 
 RetailIQ is a full-stack retail-operations and intelligence application for independent store owners. It combines a product catalog, sales imports, reason-coded stock control, supplier and purchase-order workflows, inventory insights, demand forecasts, an account-scoped assistant, and optional anonymous footfall analytics.
 
-> **New here?** Start with [Store-owner workflow](#store-owner-workflow), then follow [Free hobby hosting on Render](#free-hobby-hosting-on-render) for the free demo setup or the [internet deployment checklist](#internet-deployment-checklist) for a production-capable host. For a presentation or viva, see [INTERVIEW_QA.md](./INTERVIEW_QA.md).
+> **New here?** Begin with [Team quick start](#team-quick-start) to clone, run, and contribute safely. Then see [Store-owner workflow](#store-owner-workflow), [Free hobby hosting on Render](#free-hobby-hosting-on-render), or [INTERVIEW_QA.md](./INTERVIEW_QA.md).
+
+## Team quick start
+
+This section is for teammates who are new to Git or this project. The easiest local setup is Docker Compose: it builds the frontend, API, and ML service and starts a local MongoDB container for you.
+
+### 1. Install the tools
+
+- Install **Git** and **Docker Desktop** (including its Docker Compose plugin). Start Docker Desktop before running the commands below.
+- Install **Node.js 22** and **Python 3.12** only if you want to run the frontend/backend/ML tests directly on your computer or use the non-Docker setup. Docker installs the application dependencies inside its images.
+- Ask the repository owner to grant your GitHub account access if the repository is private. Sign in through GitHub's normal credential manager; do not put a GitHub token in a command, file, screenshot, or chat.
+
+### 2. Clone the repository
+
+Open PowerShell in a folder where you keep projects:
+
+```powershell
+git clone https://github.com/Ahtisham2486/koshurProject.git
+Set-Location .\koshurProject
+git switch main
+git pull --ff-only origin main
+code .
+```
+
+If `code .` is not recognized, open Visual Studio Code and choose **File → Open Folder**, then select the cloned `koshurProject` folder. Before starting work, `git status --short` should show no unexpected changes.
+
+### 3. Make a private local environment file
+
+Create your own `.env` from the checked-in template and open it in your editor:
+
+```powershell
+Copy-Item .env.example .env
+code .env
+```
+
+Replace the placeholder values for `JWT_SECRET`, `INTERNAL_API_KEY`, and `MONGO_PASSWORD` with three different random values. Generate one value at a time in PowerShell with:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Use only letters and numbers for the local Compose `MONGO_PASSWORD` because the Compose connection string embeds it directly. Keep each generated value private and on your computer. `.env` is ignored by Git; **never use `git add -f .env`** and never send `.env` to a teammate. Each teammate should create their own local secrets. Optional Google OAuth fields can remain blank.
+
+### 4. Build and run RetailIQ locally
+
+From the repository root, validate the Compose configuration and start the application:
+
+```powershell
+docker compose --env-file .env config --quiet
+docker compose --env-file .env up --build -d
+docker compose --env-file .env ps
+```
+
+Wait until `mongo`, `ml-service`, `backend`, and `frontend` show **healthy**, then open **http://localhost:8080** and register a local account. Verify the frontend and API:
+
+```powershell
+curl.exe -fsS http://localhost:8080/healthz
+curl.exe -fsS http://localhost:8080/api/health
+```
+
+If port 8080 is already in use, set a free port in the same PowerShell window before starting:
+
+```powershell
+$env:WEB_PORT = '8081'
+docker compose --env-file .env up --build -d
+```
+
+Then open `http://localhost:8081` and use that port for the health checks. `docker compose --env-file .env down` stops the services but preserves the local database volume. Do not use `down --volumes` unless you intend to erase that local database.
+
+For running components directly without Docker, follow [Run locally without Docker](#run-locally-without-docker). For tests and production-build checks, follow [Tests](#tests).
+
+### 5. Use a feature branch for every task
+
+Do not make feature changes directly on `main`. Start each task from the latest `main` and use a descriptive branch name:
+
+```powershell
+git switch main
+git pull --ff-only origin main
+git switch -c feature/short-task-name
+```
+
+Use `fix/short-bug-name` for a bug fix or `docs/short-topic` for documentation. Keep changes small, avoid editing the same files as a teammate at the same time, and run the relevant checks before committing. Inspect what will be committed:
+
+```powershell
+git status --short
+git diff
+```
+
+Stage only the files for your task by name (avoid `git add .`, which can accidentally stage unrelated files). For example, if you changed the README:
+
+```powershell
+git add -- README.md
+git diff --cached --check
+git diff --cached
+git commit -m "Describe the change"
+git push -u origin feature/short-task-name
+```
+
+If you changed other files, replace `README.md` with the exact paths you edited (or list several paths after `git add --`). Replace the example branch name with your actual branch. Then open GitHub, create a **Pull Request** from your feature branch into `main`, describe what changed and how you tested it, and wait for review before merging. Render auto-deploys changes from its connected branch, so merge reviewed work to `main` rather than asking teammates to push to the production branch directly.
+
+### 6. Keep your branch current and resolve conflicts safely
+
+Before a long task, and again before opening a Pull Request, bring the latest `main` into your branch:
+
+```powershell
+git fetch origin
+git switch main
+git pull --ff-only origin main
+git switch feature/short-task-name
+git merge origin/main
+```
+
+If Git reports a conflict:
+
+1. Run `git status` to see which files need attention.
+2. Open each listed file and resolve the `<<<<<<<`, `=======`, and `>>>>>>>` sections. Keep the intended changes from both branches where appropriate; do not blindly choose one side.
+3. Run the relevant tests, then stage the resolved files and finish the merge:
+
+   ```powershell
+   git add path\to\resolved-file
+   git commit
+   git push
+   ```
+
+Never use `git reset --hard`, `git push --force`, or delete another teammate's branch to get past a conflict. If you are unsure how to combine a conflict, stop and ask the teammate who changed that file before committing.
+
+After your Pull Request is merged, update your local `main` and remove your finished local feature branch:
+
+```powershell
+git switch main
+git pull --ff-only origin main
+git branch -d feature/short-task-name
+```
 
 | Service | Technology | Purpose |
 | --- | --- | --- |
@@ -130,7 +262,9 @@ Import `backend/sample-data/sales_demo.csv` on the Sales page. Its final rows in
 
 ### Status and scope
 
-The Render configuration and application changes described below have been prepared and tested locally. **A public cloud deployment has not been created yet.** The Render and MongoDB Atlas accounts have not been connected to this repository, and no provider credentials are available in this workspace. To finish the cloud deployment, the repository owner must connect the Git repository to Render, create the Atlas database, and enter the secrets directly in the providers' dashboards. Never send provider passwords, access tokens, database credentials, or secret keys in chat or commit them to this repository.
+The deployment configuration is committed to the repository's `main` branch. **The three-service Blueprint has not yet completed a successful deployment.** The existing one-service Render setup originally failed because the repository had no root-level `Dockerfile`. A root `Dockerfile` now builds the frontend for that service; it does not run the API or ML service. Use the Blueprint at the repository root (`render.yaml`) to deploy the complete application because it specifies all three service Dockerfiles and build contexts.
+
+The Atlas `MONGO_URI` and shared `INTERNAL_API_KEY` must be entered directly in Render's protected environment-variable fields. A developer's local `.env` is ignored by Git and is never transferred to Render. Never send provider passwords, access tokens, database URIs, or secret keys in chat or commit them to this repository.
 
 This is a **free-tier hobby/demo setup**, not production hosting. Use synthetic data only. Free services can sleep when idle, have limited resources and usage, and may need account verification; a free/no-card signup is not guaranteed.
 
@@ -159,7 +293,8 @@ The browser only calls the frontend's origin. Nginx forwards `/api/` to the API,
 - `render.yaml` describes the three free Docker web services, their Dockerfile/build contexts, health-check paths, and runtime environment variables.
 - The frontend image copies `frontend/nginx.conf.template` into Nginx's template directory. At container startup, the Nginx image substitutes only `PORT`, `BACKEND_URL`, and `BACKEND_HOST`; the filter is important because Nginx's own variables (for example `$http_host`) must remain intact.
 - The frontend uses `BACKEND_URL` for the upstream URL and `BACKEND_HOST` for the upstream `Host` header. The Blueprint's initial values point to the default `*.onrender.com` service names shown below. If Render assigns a different hostname, update both values.
-- The API accepts an exact `APP_ORIGIN` for its CSRF origin check. This lets the API validate the browser's frontend origin even though the request reaches the API through a separate Render service.
+- The API accepts a comma-separated allowlist of exact `APP_ORIGIN` values for its CSRF origin check. This lets the API validate requests from the Blueprint frontend and the original `koshurproject.onrender.com` frontend.
+- The root `Dockerfile` is a frontend-only compatibility build for a Render web service configured with the repository root as its Docker context. Its `.dockerignore` includes only the Dockerfile and frontend build files, excluding the local `.env` and unrelated backend/ML sources. The full three-service deployment remains defined by `render.yaml`.
 - The backend, ML, and frontend Dockerfiles honor the runtime `PORT` supplied by a hosting platform and use a health check against the actual listening port. Defaults keep local Docker Compose working.
 - Docker Compose remains a local option: it keeps MongoDB, API, and ML on its private Docker network, optionally accepts `APP_ORIGIN`, and preserves the incoming web host when proxying to the API.
 - The ML Docker build uses pip timeouts and retries for more resilient package downloads.
@@ -194,13 +329,13 @@ The Blueprint is initially configured for these default hostnames:
 
 | Service | Default public URL | Related setting |
 | --- | --- | --- |
-| Web | `https://koshur-retailiq-web.onrender.com` | API `APP_ORIGIN` must equal this origin exactly (no trailing slash) |
+| Web | `https://koshur-retailiq-web.onrender.com` | API `APP_ORIGIN` must include this exact origin (no trailing slash) |
 | API | `https://koshur-retailiq-api.onrender.com` | Web `BACKEND_URL` includes `https://`; `BACKEND_HOST` is the hostname only |
 | ML | `https://koshur-retailiq-ml.onrender.com` | API `ML_SERVICE_URL` includes `https://` |
 
 The names may be unavailable or changed by Render. Confirm the actual URL for each service in its dashboard before testing. If any URL differs, update the corresponding values in `render.yaml` and sync the Blueprint:
 
-- API `APP_ORIGIN` = exact public web origin, such as `https://actual-web-name.onrender.com`.
+- API `APP_ORIGIN` = comma-separated exact public web origins, such as `https://actual-web-name.onrender.com,https://koshurproject.onrender.com`.
 - API `ML_SERVICE_URL` = full public ML URL, such as `https://actual-ml-name.onrender.com`.
 - Web `BACKEND_URL` = full public API URL, such as `https://actual-api-name.onrender.com`.
 - Web `BACKEND_HOST` = the API hostname only, such as `actual-api-name.onrender.com` (no scheme or path).
@@ -237,7 +372,7 @@ See [Render's free-instance limits](https://render.com/docs/free), [Render Bluep
 
 ### Preparation and verification performed for this repository
 
-The following work was completed locally while preparing the free deployment. It does **not** mean the public Render services or Atlas cluster have been created:
+The following work was completed locally while preparing the free deployment. It does **not** mean the three Blueprint services are running publicly:
 
 1. Added `render.yaml` with the API, ML, and frontend service definitions, Free plans, health checks, generated JWT secret, and prompted Atlas/internal-key secrets.
 2. Converted the frontend Nginx configuration to a startup template so the same image can proxy to the local Compose API or a public Render API.
@@ -591,7 +726,7 @@ The root `.env` configures Docker Compose. `backend/.env` configures the backend
 | `LLM_MODEL` | Optional model name used when an LLM key is configured |
 | `MONGO_URI` | MongoDB connection string for local backend development |
 | `ML_SERVICE_URL` | Forecasting-service URL; Compose configures its internal address |
-| `APP_ORIGIN` | Optional exact public frontend origin for CSRF checks behind a cloud proxy |
+| `APP_ORIGIN` | Optional comma-separated allowlist of exact public frontend origins for CSRF checks behind a cloud proxy |
 
 ## Troubleshooting
 

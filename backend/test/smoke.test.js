@@ -129,24 +129,26 @@ test('same-origin requests work with an explicit external port', async () => {
 });
 test('same-origin requests honor the configured public origin behind a proxy', async () => {
   const previous = process.env.APP_ORIGIN;
-  process.env.APP_ORIGIN = 'https://store.example';
+  process.env.APP_ORIGIN = 'https://store.example, https://koshurproject.onrender.com';
   try {
     const challenge = await fetch(base + '/api/auth/csrf');
     const { data: { csrfToken } } = await challenge.json();
     const cookie = challenge.headers.get('set-cookie').split(';')[0];
-    const r = await call('/api/auth/login', {
-      method: 'POST',
-      headers: {
-        Cookie: cookie,
-        'X-CSRF-Token': csrfToken,
-        Origin: 'https://store.example',
-        Host: 'api.example',
-        'X-Forwarded-Proto': 'https',
-      },
-      body: '{}',
-    });
-    assert.equal(r.status, 400);
-    assert.equal(r.body.code, 'VALIDATION_ERROR');
+    for (const origin of ['https://store.example', 'https://koshurproject.onrender.com']) {
+      const r = await call('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          Cookie: cookie,
+          'X-CSRF-Token': csrfToken,
+          Origin: origin,
+          Host: 'api.example',
+          'X-Forwarded-Proto': 'https',
+        },
+        body: '{}',
+      });
+      assert.equal(r.status, 400);
+      assert.equal(r.body.code, 'VALIDATION_ERROR');
+    }
   } finally {
     if (previous === undefined) delete process.env.APP_ORIGIN;
     else process.env.APP_ORIGIN = previous;

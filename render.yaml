@@ -19,7 +19,7 @@ services:
       - key: ML_SERVICE_URL
         value: https://koshur-retailiq-ml.onrender.com
       - key: APP_ORIGIN
-        value: https://koshur-retailiq-web.onrender.com
+        value: https://koshur-retailiq-web.onrender.com,https://koshurproject.onrender.com
 
   - type: web
     name: koshur-retailiq-ml
