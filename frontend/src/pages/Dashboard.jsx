@@ -1,0 +1,197 @@
+import { Link } from 'react-router-dom';
+import {
+  Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart,
+  ResponsiveContainer, Tooltip, XAxis, YAxis,
+} from 'recharts';
+import { useAuth } from '../AuthContext.jsx';
+import { useApi } from '../hooks/useApi.js';
+import { Badge, fmt, riskKind, State } from '../components/Ui.jsx';
+
+const money = (value) => `₹${fmt(value)}`;
+const categoryColors = ['#0e7c86', '#2f9e94', '#72b7aa', '#e5a447', '#8796a2'];
+
+function Trend({ value }) {
+  if (value === null || value === undefined) {
+    return <span className="trend neutral">No previous-period data</span>;
+  }
+  return (
+    <span className={`trend ${value > 0 ? 'positive' : value < 0 ? 'negative' : 'neutral'}`}>
+      {value > 0 ? '↑' : value < 0 ? '↓' : '–'} {Math.abs(value)}% vs previous 30 days
+    </span>
+  );
+}
+
+function Metric({ label, value, detail }) {
+  return (
+    <div className="metric-card">
+      <span className="metric-label">{label}</span>
+      <strong className="metric-value">{value}</strong>
+      {detail}
+    </div>
+  );
+}
+
+export default function Dashboard() {
+  const { data, error, loading } = useApi('/dashboard');
+  const { user } = useAuth();
+
+  return (
+    <State loading={loading} error={error}>
+      {data && (
+        <div className="dashboard">
+          <section className="dashboard-hero">
+            <div>
+              <span className="eyebrow">YOUR STORE AT A GLANCE</span>
+              <h1>Welcome back{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h1>
+              <p>Sales, inventory health, and the next best things to do — all in one place.</p>
+            </div>
+            <div className="hero-meta">
+              <span className="status-chip"><i /> DATA PIPELINE READY</span>
+              <strong className="mono">WINDOW / 30 DAYS</strong>
+              <span>Through {String(data.asOf).slice(0, 10)}</span>
+              <Link to="/sales">View sales →</Link>
+            </div>
+          </section>
+
+          {data.kpis.salesRecords30 === 0 && (
+            <div className="empty-callout">
+              <div><strong>Your store is ready for its first sales.</strong><p>Add products and import a CSV to unlock your insights.</p></div>
+              <Link className="button-link" to="/products">Add products</Link>
+            </div>
+          )}
+
+          <section className="metric-grid" aria-label="Business metrics">
+            <Metric label="Revenue" value={money(data.kpis.revenue30)} detail={<Trend value={data.kpis.revenueChange} />} />
+            <Metric label="Units sold" value={fmt(data.kpis.units30)} detail={<Trend value={data.kpis.unitsChange} />} />
+            <Metric label="Inventory value" value={money(data.kpis.inventoryValue)} detail={<span className="metric-note">At current cost</span>} />
+            <Metric label="Products tracked" value={fmt(data.kpis.productCount)} detail={<span className="metric-note">{data.kpis.salesRecords30.toLocaleString()} sales records this period</span>} />
+          </section>
+
+          <section className="action-center" aria-label="Tasks to review">
+            <div className="action-center-heading"><div><span className="eyebrow">NEXT STEPS</span><h2>Things to review</h2></div><Link to="/inventory">Inventory overview →</Link></div>
+            <div className="action-center-grid">
+              <article>
+                <h3><Link to="/inventory">Low stock</Link> <span>{data.actions.lowStockCount}</span></h3>
+                {data.actions.lowStock.length ? <ul>{data.actions.lowStock.map((item) => <li key={item.sku}><strong>{item.name}</strong><small>{item.stock} on hand · minimum {item.minStock}</small></li>)}</ul> : <p className="muted small">No products are below their minimum stock.</p>}
+              </article>
+              <article>
+                <h3><Link to="/purchasing">Overdue orders</Link> <span>{data.actions.overdueOrderCount}</span></h3>
+                {data.actions.overdueOrders.length ? <ul>{data.actions.overdueOrders.map((order) => <li key={order._id}><strong>{order.orderNumber}</strong><small>Due {String(order.expectedAt).slice(0, 10)} · {order.status.replace('_', ' ')}</small></li>)}</ul> : <p className="muted small">No open purchase orders are overdue.</p>}
+              </article>
+              <article>
+                <h3>Recent stock changes</h3>
+                {data.actions.recentMovements.length ? <ul>{data.actions.recentMovements.map((movement, index) => <li key={`${movement.sku}-${movement.createdAt}-${index}`}><strong>{movement.productName}</strong><small>{movement.type} · {movement.quantityDelta > 0 ? '+' : ''}{movement.quantityDelta} · {movement.reason} · {String(movement.createdAt).slice(0, 10)}</small></li>)}</ul> : <p className="muted small">Stock movements will appear here.</p>}
+              </article>
+              <article>
+                <h3><Link to="/sales#import-history">Import issues</Link> <span>{data.actions.importIssueCount}</span></h3>
+                {data.actions.importIssues.length ? <ul>{data.actions.importIssues.map((batch) => <li key={batch.importId}><strong>{batch.fileName || 'Unnamed file'}</strong><small>{batch.rejected} rejected rows · <Link to="/sales#import-history">Review</Link></small></li>)}</ul> : <p className="muted small">No rejected rows in recent imports.</p>}
+              </article>
+            </div>
+          </section>
+
+          <section className="dashboard-charts">
+            <article className="dashboard-panel sales-panel">
+              <div className="panel-heading">
+                <div><span className="eyebrow">PERFORMANCE</span><h2>Sales over time</h2></div>
+                <span className="chart-key"><i /> Revenue <i className="units-key" /> Units</span>
+              </div>
+              {data.trend.some((point) => point.revenue > 0 || point.units > 0) ? (
+                <div className="chart-area">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart data={data.trend} margin={{ top: 12, right: 8, left: 4, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#edf1f2" vertical={false} />
+                      <XAxis dataKey="date" tickFormatter={(date) => date.slice(5)} tickLine={false} axisLine={false} fontSize={11} minTickGap={24} />
+                      <YAxis yAxisId="revenue" tickFormatter={(value) => value >= 1000 ? `${(value / 1000).toFixed(0)}k` : value} tickLine={false} axisLine={false} fontSize={11} width={40} />
+                      <YAxis yAxisId="units" orientation="right" tickLine={false} axisLine={false} fontSize={11} width={32} />
+                      <Tooltip
+                        labelFormatter={(date) => String(date).slice(0, 10)}
+                        formatter={(value, name) => [name === 'Revenue' ? money(value) : `${fmt(value)} units`, name]}
+                        contentStyle={{ border: '1px solid #e3e9eb', borderRadius: 10, boxShadow: '0 8px 28px #10232f12' }}
+                      />
+                      <Bar yAxisId="revenue" dataKey="revenue" name="Revenue" fill="#dcefee" radius={[3, 3, 0, 0]} maxBarSize={16} />
+                      <Line yAxisId="units" dataKey="units" name="Units" type="monotone" stroke="#e59c3b" strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : <p className="chart-empty">Sales trends will appear here after you import sales.</p>}
+            </article>
+
+            <article className="dashboard-panel category-panel">
+              <div className="panel-heading">
+                <div><span className="eyebrow">WHAT SELLS</span><h2>Revenue by category</h2></div>
+                <Link to="/products">Products →</Link>
+              </div>
+              {data.categories.length > 0 ? (
+                <div className="chart-area category-chart">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.categories} layout="vertical" margin={{ top: 4, right: 16, left: 4, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#edf1f2" horizontal={false} />
+                      <XAxis type="number" tickFormatter={(value) => value >= 1000 ? `${(value / 1000).toFixed(0)}k` : value} tickLine={false} axisLine={false} fontSize={11} />
+                      <YAxis type="category" dataKey="category" tickLine={false} axisLine={false} fontSize={11} width={90} />
+                      <Tooltip formatter={(value) => [money(value), 'Revenue']} contentStyle={{ border: '1px solid #e3e9eb', borderRadius: 10 }} />
+                      <Bar dataKey="revenue" radius={[0, 5, 5, 0]} maxBarSize={24}>
+                        {data.categories.map((category, index) => <Cell key={category.category} fill={categoryColors[index % categoryColors.length]} />)}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : <p className="chart-empty">Category performance will appear when sales are imported.</p>}
+            </article>
+          </section>
+
+          <section className="dashboard-lower">
+            <article className="dashboard-panel">
+              <div className="panel-heading">
+                <div><span className="eyebrow">REVENUE LEADERS</span><h2>Top products</h2></div>
+                <Link to="/products">All products →</Link>
+              </div>
+              {data.topProducts.length > 0 ? (
+                <div className="table-scroll">
+                  <table>
+                    <thead><tr><th>Product</th><th>Units</th><th className="right">Revenue</th></tr></thead>
+                    <tbody>{data.topProducts.map((product, index) => (
+                      <tr key={product.sku ?? product.name}>
+                        <td><span className="rank">{String(index + 1).padStart(2, '0')}</span><span>{product.name}<span className="table-subtitle">{product.sku}</span></span></td>
+                        <td>{fmt(product.units)}</td><td className="right">{money(product.revenue)}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              ) : <p className="chart-empty">Your best-selling products will appear here.</p>}
+            </article>
+
+            <article className="dashboard-panel">
+              <div className="panel-heading">
+                <div><span className="eyebrow">ACTION REQUIRED</span><h2>Inventory health</h2></div>
+                <Link to="/inventory">Full report →</Link>
+              </div>
+              <div className="risk-summary">
+                <div><Badge kind="bad">{data.riskCounts.High} high</Badge><Badge kind="warn">{data.riskCounts.Medium} medium</Badge></div>
+                <span>{data.kpis.slowMovingCount} slow or dead</span>
+              </div>
+              {data.atRisk.length > 0 ? (
+                <div className="table-scroll">
+                  <table>
+                    <thead><tr><th>Product</th><th>Stock left</th><th>Risk</th></tr></thead>
+                    <tbody>{data.atRisk.map((product) => (
+                      <tr key={product.name}>
+                        <td>{product.name}</td><td>{product.daysLeft === null ? '—' : `${fmt(product.daysLeft)} days`}</td>
+                        <td><Badge kind={riskKind[product.risk]}>{product.risk}</Badge></td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              ) : <p className="chart-empty">No products are currently at high or medium stock-out risk.</p>}
+            </article>
+          </section>
+
+          <nav className="dashboard-actions" aria-label="Quick actions">
+            <Link to="/products"><span>＋</span><div><strong>Manage products</strong><small>Update stock and pricing</small></div><b>→</b></Link>
+            <Link to="/sales"><span>⇧</span><div><strong>Import sales</strong><small>Upload and check a CSV</small></div><b>→</b></Link>
+            <Link to="/forecast"><span>⌁</span><div><strong>Explore forecasts</strong><small>Plan demand ahead</small></div><b>→</b></Link>
+          </nav>
+        </div>
+      )}
+    </State>
+  );
+}

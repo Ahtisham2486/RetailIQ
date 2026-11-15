@@ -1,0 +1,183 @@
+// Tests that need NO database: they stop before any query runs.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+
+process.env.JWT_SECRET = 'test-secret';
+process.env.NODE_ENV = 'production';
+const { default: app } = await import('../app.js');
+
+let server, base;
+before(() => new Promise((resolve) => {
+  server = app.listen(0, () => { base = `http://localhost:${server.address().port}`; resolve(); });
+}));
+after(() => server.close());
+
+const call = async (path, options = {}) => {
+  const res = await fetch(base + path, { headers: { 'Content-Type': 'application/json' }, ...options });
+  return { status: res.status, body: await res.json() };
+};
+const post = async (path, data) => {
+  const challenge = await fetch(base + '/api/auth/csrf');
+  const { data: { csrfToken } } = await challenge.json();
+  const cookie = challenge.headers.get('set-cookie').split(';')[0];
+  return call(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify(data),
+  });
+};
+
+test('health returns 200', async () => {
+  assert.equal(app.get('trust proxy'), 1);
+  const r = await call('/api/health');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.success, true);
+});
+test('CSRF challenge is random and set as a protected cookie', async () => {
+  const first = await fetch(base + '/api/auth/csrf');
+  const second = await fetch(base + '/api/auth/csrf');
+  const token = (await first.json()).data.csrfToken;
+  assert.equal(first.status, 200);
+  assert.notEqual(token, (await second.json()).data.csrfToken);
+  assert.match(first.headers.get('set-cookie'), /HttpOnly/);
+  assert.match(first.headers.get('set-cookie'), /SameSite=Lax/);
+  assert.match(first.headers.get('set-cookie'), /Secure/);
+});
+test('Google provider status is public and reports disabled until fully configured', async () => {
+  const previous = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI']
+    .map((key) => [key, process.env[key]]);
+  process.env.GOOGLE_CLIENT_ID = '';
+  process.env.GOOGLE_CLIENT_SECRET = '';
+  process.env.GOOGLE_REDIRECT_URI = '';
+  try {
+    const response = await fetch(base + '/api/auth/providers');
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).data, { google: false });
+    const start = await fetch(base + '/api/auth/google', { redirect: 'manual' });
+    assert.equal(start.status, 503);
+    assert.equal((await start.json()).code, 'OAUTH_NOT_CONFIGURED');
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+test('Google OAuth start issues state cookie and builds the authorization-code URL', async () => {
+  const previous = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI']
+    .map((key) => [key, process.env[key]]);
+  process.env.GOOGLE_CLIENT_ID = 'test-client.apps.googleusercontent.com';
+  process.env.GOOGLE_CLIENT_SECRET = 'test-secret';
+  process.env.GOOGLE_REDIRECT_URI = 'http://localhost/callback';
+  try {
+    const response = await fetch(base + '/api/auth/google', { redirect: 'manual' });
+    assert.equal(response.status, 302);
+    const authorization = new URL(response.headers.get('location'));
+    assert.equal(authorization.origin, 'https://accounts.google.com');
+    assert.equal(authorization.searchParams.get('client_id'), process.env.GOOGLE_CLIENT_ID);
+    assert.equal(authorization.searchParams.get('redirect_uri'), process.env.GOOGLE_REDIRECT_URI);
+    assert.equal(authorization.searchParams.get('response_type'), 'code');
+    assert.match(authorization.searchParams.get('scope'), /openid/);
+    assert.equal(authorization.searchParams.get('state').length, 64);
+    assert.match(response.headers.get('set-cookie'), /HttpOnly/);
+    assert.match(response.headers.get('set-cookie'), /SameSite=Lax/);
+    assert.match(response.headers.get('set-cookie'), /Path=\/api\/auth\/google/);
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+test('Google OAuth callback rejects a missing state before contacting Google', async () => {
+  const response = await fetch(base + '/api/auth/google/callback?code=unused&state=invalid', {
+    redirect: 'manual',
+  });
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get('location'), '/login?oauth=invalid_state');
+});
+test('login requires a matching CSRF cookie and request header', async () => {
+  const r = await call('/api/auth/login', { method: 'POST', body: '{}' });
+  assert.equal(r.status, 403);
+  assert.equal(r.body.code, 'CSRF_INVALID');
+});
+test('state-changing requests reject cross-origin submissions', async () => {
+  const r = await call('/api/auth/login', {
+    method: 'POST',
+    headers: { Origin: 'https://attacker.example', Host: 'localhost' },
+    body: '{}',
+  });
+  assert.equal(r.status, 403);
+  assert.equal(r.body.code, 'CSRF_INVALID');
+});
+test('same-origin requests work with an explicit external port', async () => {
+  const challenge = await fetch(base + '/api/auth/csrf');
+  const { data: { csrfToken } } = await challenge.json();
+  const cookie = challenge.headers.get('set-cookie').split(';')[0];
+  const r = await call('/api/auth/login', {
+    method: 'POST',
+    headers: {
+      Cookie: cookie,
+      'X-CSRF-Token': csrfToken,
+      Origin: base,
+      Host: new URL(base).host,
+    },
+    body: '{}',
+  });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.code, 'VALIDATION_ERROR');
+});
+test('unknown route outside the API returns a real 404', async () => {
+  const r = await call('/nothing');
+  assert.equal(r.status, 404);
+  assert.equal(r.body.code, 'ROUTE_NOT_FOUND');
+});
+test('private API routes need a token (401, not data)', async () => {
+  for (const path of [
+    '/api/products', '/api/sales', '/api/inventory/risks', '/api/inventory/movements',
+    '/api/sales/imports', '/api/forecasts/evaluation', '/api/suppliers', '/api/purchase-orders',
+    '/api/dashboard', '/api/forecasts', '/api/video',
+  ]) {
+    const r = await call(path);
+    assert.equal(r.status, 401, path);
+    assert.equal(r.body.code, 'UNAUTHORIZED');
+  }
+  const r = await post('/api/assistant/chat', { message: 'hi' });
+  assert.equal(r.status, 401);
+});
+test('oversized JSON body is rejected with 413', async () => {
+  const r = await post('/api/auth/login', { email: 'a@b.com', password: 'x'.repeat(200000) });
+  assert.equal(r.status, 413);
+  assert.equal(r.body.code, 'PAYLOAD_TOO_LARGE');
+});
+test('broken JSON returns 400 INVALID_JSON', async () => {
+  const r = await call('/api/auth/login', { method: 'POST', body: '{bad' });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.code, 'INVALID_JSON');
+});
+test('register without fields returns 400', async () => {
+  const r = await post('/api/auth/register', {});
+  assert.equal(r.status, 400);
+  assert.equal(r.body.code, 'VALIDATION_ERROR');
+});
+test('register with short password returns 400', async () => {
+  const r = await post('/api/auth/register', { name: 'A', email: 'a@b.com', password: 'abc' });
+  assert.equal(r.status, 400);
+});
+test('register rejects object passwords (NoSQL injection attempt)', async () => {
+  const r = await post('/api/auth/register', { name: 'A', email: 'a@b.com', password: { $ne: null } });
+  assert.equal(r.status, 400);
+});
+test('login without fields returns 400', async () => {
+  const r = await post('/api/auth/login', {});
+  assert.equal(r.status, 400);
+});
+test('/me without token returns 401', async () => {
+  const r = await call('/api/auth/me');
+  assert.equal(r.status, 401);
+  assert.equal(r.body.code, 'UNAUTHORIZED');
+});
+test('/me with garbage token returns 401', async () => {
+  const r = await call('/api/auth/me', { headers: { Authorization: 'Bearer abc.def.ghi' } });
+  assert.equal(r.status, 401);
+});

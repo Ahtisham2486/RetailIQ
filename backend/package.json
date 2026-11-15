@@ -1,0 +1,20 @@
+{
+  "name": "retailiq-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file=.env server.js",
+    "start": "node server.js",
+    "test": "node --test",
+    "seed": "node --env-file=.env scripts/seed-demo.js",
+    "demo-csv": "node scripts/make-demo-csv.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "csv-parse": "^7.0.3",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.11.2"
+  }
+}

@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+pandas
+numpy
+scikit-learn
+pytest
+httpx
+opencv-python-headless>=4.10,<5
+python-multipart
