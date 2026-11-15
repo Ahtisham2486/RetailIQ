@@ -127,6 +127,31 @@ test('same-origin requests work with an explicit external port', async () => {
   assert.equal(r.status, 400);
   assert.equal(r.body.code, 'VALIDATION_ERROR');
 });
+test('same-origin requests honor the configured public origin behind a proxy', async () => {
+  const previous = process.env.APP_ORIGIN;
+  process.env.APP_ORIGIN = 'https://store.example';
+  try {
+    const challenge = await fetch(base + '/api/auth/csrf');
+    const { data: { csrfToken } } = await challenge.json();
+    const cookie = challenge.headers.get('set-cookie').split(';')[0];
+    const r = await call('/api/auth/login', {
+      method: 'POST',
+      headers: {
+        Cookie: cookie,
+        'X-CSRF-Token': csrfToken,
+        Origin: 'https://store.example',
+        Host: 'api.example',
+        'X-Forwarded-Proto': 'https',
+      },
+      body: '{}',
+    });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.code, 'VALIDATION_ERROR');
+  } finally {
+    if (previous === undefined) delete process.env.APP_ORIGIN;
+    else process.env.APP_ORIGIN = previous;
+  }
+});
 test('unknown route outside the API returns a real 404', async () => {
   const r = await call('/nothing');
   assert.equal(r.status, 404);

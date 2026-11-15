@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: koshur-retailiq-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGO_URI
+        sync: false
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: ML_SERVICE_URL
+        value: https://koshur-retailiq-ml.onrender.com
+      - key: APP_ORIGIN
+        value: https://koshur-retailiq-web.onrender.com
+
+  - type: web
+    name: koshur-retailiq-ml
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./ml-service/Dockerfile
+    dockerContext: ./ml-service
+    healthCheckPath: /health
+    envVars:
+      - key: INTERNAL_API_KEY
+        sync: false
+
+  - type: web
+    name: koshur-retailiq-web
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    healthCheckPath: /healthz
+    envVars:
+      - key: BACKEND_URL
+        value: https://koshur-retailiq-api.onrender.com
+      - key: BACKEND_HOST
+        value: koshur-retailiq-api.onrender.com

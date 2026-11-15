@@ -39,6 +39,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 5000
+      APP_ORIGIN: ${APP_ORIGIN:-}
       MONGO_URI: mongodb://${MONGO_USERNAME:?Set MONGO_USERNAME in .env}:${MONGO_PASSWORD:?Set MONGO_PASSWORD in .env}@mongo:27017/retailiq?authSource=admin
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
@@ -69,6 +70,8 @@ services:
     build:
       context: ./frontend
     restart: unless-stopped
+    environment:
+      BACKEND_HOST: $$http_host
     ports:
       - "${WEB_PORT:-8080}:80"
     depends_on:

@@ -10,7 +10,8 @@ const cookieValue = (header, name) => header?.split(';')
 export const requireCsrf = (req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   const origin = req.get('origin');
-  if (origin && origin !== `${req.protocol}://${req.get('host')}`) {
+  const expectedOrigin = process.env.APP_ORIGIN || `${req.protocol}://${req.get('host')}`;
+  if (origin && origin !== expectedOrigin) {
     throw new AppError('Cross-origin requests are not allowed', 403, 'CSRF_INVALID');
   }
   const cookie = cookieValue(req.headers.cookie, 'csrfToken');
