@@ -30,11 +30,24 @@ def test_empty_people_analysis_has_a_stable_result_shape():
 def test_live_camera_api_requires_internal_key(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_KEY", "test-internal")
     client = TestClient(app)
+    session_id = "12345678-1234-1234-1234-123456789abc"
     response = client.post(
         "/video/live",
-        json={"session_id": "12345678-1234-1234-1234-123456789abc", "rtsp_url": "rtsp://camera.example.test/live"},
+        json={"session_id": session_id, "rtsp_url": "rtsp://camera.example.test/live"},
     )
     assert response.status_code == 401
+    assert client.get(f"/video/live/{session_id}").status_code == 401
+    assert client.post(f"/video/live/{session_id}/stop").status_code == 401
+    assert client.post(
+        "/video/upload",
+        files={"video": ("probe.mp4", b"not a real video", "video/mp4")},
+    ).status_code == 401
+
+
+def test_health_endpoint_is_public():
+    response = TestClient(app).get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
 
 
 def test_live_camera_api_rejects_hosts_outside_allowlist(monkeypatch):

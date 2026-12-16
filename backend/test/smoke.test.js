@@ -159,18 +159,55 @@ test('unknown route outside the API returns a real 404', async () => {
   assert.equal(r.status, 404);
   assert.equal(r.body.code, 'ROUTE_NOT_FOUND');
 });
-test('private API routes need a token (401, not data)', async () => {
-  for (const path of [
-    '/api/products', '/api/sales', '/api/inventory/risks', '/api/inventory/movements',
-    '/api/sales/imports', '/api/forecasts/evaluation', '/api/suppliers', '/api/purchase-orders',
-    '/api/dashboard', '/api/forecasts', '/api/video',
-  ]) {
-    const r = await call(path);
-    assert.equal(r.status, 401, path);
-    assert.equal(r.body.code, 'UNAUTHORIZED');
+test('all private API endpoints reject unauthenticated requests', async () => {
+  const routes = [
+    ['GET', '/api/products'],
+    ['GET', '/api/products/export.csv'],
+    ['GET', '/api/products/000000000000000000000001'],
+    ['POST', '/api/products/import'],
+    ['POST', '/api/products'],
+    ['PUT', '/api/products/000000000000000000000001'],
+    ['DELETE', '/api/products/000000000000000000000001'],
+    ['GET', '/api/sales'],
+    ['GET', '/api/sales/imports'],
+    ['POST', '/api/sales/import/preview'],
+    ['POST', '/api/sales/import'],
+    ['POST', '/api/sales/imports/000000000000000000000001/undo'],
+    ['GET', '/api/inventory/risks'],
+    ['GET', '/api/inventory/slow-moving'],
+    ['GET', '/api/inventory/movements'],
+    ['POST', '/api/inventory/adjustments'],
+    ['GET', '/api/forecasts'],
+    ['GET', '/api/forecasts/evaluation'],
+    ['GET', '/api/forecasts/000000000000000000000001'],
+    ['POST', '/api/forecasts/generate'],
+    ['GET', '/api/video'],
+    ['POST', '/api/video/upload'],
+    ['POST', '/api/video/live'],
+    ['GET', '/api/video/live/12345678-1234-1234-1234-123456789abc'],
+    ['POST', '/api/video/live/12345678-1234-1234-1234-123456789abc/stop'],
+    ['GET', '/api/suppliers'],
+    ['POST', '/api/suppliers'],
+    ['PUT', '/api/suppliers/000000000000000000000001'],
+    ['DELETE', '/api/suppliers/000000000000000000000001'],
+    ['GET', '/api/purchase-orders'],
+    ['POST', '/api/purchase-orders'],
+    ['POST', '/api/purchase-orders/000000000000000000000001/order'],
+    ['POST', '/api/purchase-orders/000000000000000000000001/receive'],
+    ['POST', '/api/purchase-orders/000000000000000000000001/cancel'],
+    ['GET', '/api/dashboard'],
+    ['POST', '/api/assistant/chat'],
+  ];
+
+  for (const [method, path] of routes) {
+    const body = ['POST', 'PUT', 'PATCH'].includes(method) ? '{}' : undefined;
+    const r = await call(path, { method, body });
+    assert.equal(r.status, 401, `${method} ${path}`);
+    assert.equal(r.body.code, 'UNAUTHORIZED', `${method} ${path}`);
   }
-  const r = await post('/api/assistant/chat', { message: 'hi' });
-  assert.equal(r.status, 401);
+  const logout = await call('/api/auth/logout', { method: 'POST' });
+  assert.equal(logout.status, 401);
+  assert.equal(logout.body.code, 'UNAUTHORIZED');
 });
 test('oversized JSON body is rejected with 413', async () => {
   const r = await post('/api/auth/login', { email: 'a@b.com', password: 'x'.repeat(200000) });
