@@ -343,7 +343,7 @@ Google sign-in is intentionally optional. With missing settings the email/passwo
 
 Local development uses three terminals, plus a MongoDB instance (local or MongoDB Atlas).
 
-1. **Backend:** copy `backend/.env.example` to `backend/.env`, set `MONGO_URI` and a long random `JWT_SECRET`, and use the same random `INTERNAL_API_KEY` in both backend and ML service. Keep `APP_ORIGIN=http://localhost:5173` for the local Vite frontend. Then:
+1. **Backend:** copy `backend/.env.example` to `backend/.env`, set `MONGO_URI` to the intended database (the template uses `retailiq`) and a long random `JWT_SECRET`, and use the same random `INTERNAL_API_KEY` in both backend and ML service. The MongoDB user must have read/write access to that database. Keep `APP_ORIGIN=http://localhost:5173` for the local Vite frontend. Then:
 
    ```powershell
    Copy-Item .\backend\.env.example .\backend\.env
@@ -531,7 +531,7 @@ The root `.env` configures Docker Compose. `backend/.env` configures the backend
 | `WEB_PORT` | Host port for the web app; defaults to `8080` |
 | `LLM_API_KEY` | Optional assistant provider key; blank uses template answers |
 | `LLM_MODEL` | Optional model name used when an LLM key is configured |
-| `MONGO_URI` | MongoDB connection string for local backend development |
+| `MONGO_URI` | MongoDB connection string for local backend development; the Atlas database user needs read/write access to the selected database |
 | `ML_SERVICE_URL` | Forecasting-service URL; Compose configures its internal address |
 | `APP_ORIGIN` | Comma-separated allowlist of exact frontend origins for CSRF checks; the backend defaults to `http://localhost:5173` outside production |
 
@@ -543,6 +543,7 @@ The root `.env` configures Docker Compose. `backend/.env` configures the backend
 | Port 8080 is already in use | Set `WEB_PORT` to another host port, then restart with `docker compose --env-file .env up -d`. |
 | A service is unhealthy or the page shows API offline | Run `docker compose --env-file .env ps` and inspect `docker compose --env-file .env logs --tail 100 backend frontend ml-service mongo`. |
 | Local login or registration says cross-origin requests are not allowed | Keep `APP_ORIGIN=http://localhost:5173` in `backend/.env`, open the frontend at that exact origin, and restart the backend. The backend logs sanitized API error details in its terminal. |
+| Atlas reports `not allowed to do action [find] on [test.users]` | Set the database path in `MONGO_URI` to the intended database (the project default is `/retailiq`) and ensure the Atlas database user has read/write access to it. Keep `authSource=admin` for standard Atlas database users. |
 | Login or a protected request fails after production proxy setup | Keep frontend and API same-origin, ensure the proxy forwards the original `Host` and HTTPS protocol, and sign in again to refresh session/CSRF cookies. |
 | Forecast generation reports unavailable/no sales | Confirm the ML container is healthy and that the account has imported sales whose SKUs exist in its product catalog. Check backend and ML logs. |
 | Google button stays disabled or callback fails | Check that all three Google variables are non-empty and the registered callback URI exactly matches `GOOGLE_REDIRECT_URI`. Google consent/testing-user settings must also allow the account. |
