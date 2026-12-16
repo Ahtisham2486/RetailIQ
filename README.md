@@ -2,7 +2,7 @@
 
 RetailIQ is a full-stack retail-operations and intelligence application for independent store owners. It combines a product catalog, sales imports, reason-coded stock control, supplier and purchase-order workflows, inventory insights, demand forecasts, an account-scoped assistant, and optional anonymous footfall analytics.
 
-> **New here?** Begin with [Team quick start](#team-quick-start) to clone, run, and contribute safely. Then see [Store-owner workflow](#store-owner-workflow), [AWS EC2 deployment](#deploy-on-aws-ec2), or [INTERVIEW_QA.md](./INTERVIEW_QA.md).
+> **New here?** Begin with [Team quick start](#team-quick-start) to clone, run, and contribute safely. Then see [Store-owner workflow](#store-owner-workflow), [free Render deployment](#deploy-for-free-on-render), or [INTERVIEW_QA.md](./INTERVIEW_QA.md).
 
 ## Team quick start
 
@@ -145,7 +145,7 @@ git branch -d feature/short-task-name
 
 ### Request and data flow
 
-The following private-network path describes the Docker Compose deployment used locally and on the single-host AWS EC2 demo. The AWS deployment steps are documented separately below.
+The following private-network path describes the Docker Compose deployment used locally. The free hosted deployment is documented separately below.
 
 ```text
 Browser ──same-origin HTTP──> Nginx (React static files + /api proxy)
@@ -256,154 +256,13 @@ npm run demo-csv
 
 Import `backend/sample-data/sales_demo.csv` on the Sales page. Its final rows intentionally demonstrate CSV validation errors.
 
-## Deploy on AWS EC2
+## Deploy for free on Render
 
-The recommended hosted path for this repository is the existing four-container Docker Compose stack on one Ubuntu EC2 host, with Caddy providing HTTPS. MongoDB runs on the host in a persistent Docker volume. Follow the step-by-step [AWS EC2 deployment guide in README2.md](./README2.md#deploy-on-aws-ec2-with-docker-compose).
+The existing [`render.yaml`](./render.yaml) Blueprint is the fastest hosted option already configured for this project: it builds the React/Nginx frontend, Express API, and Python ML service. Use MongoDB Atlas Free for data persistence. Follow the concise [Render + Atlas steps in README2.md](./README2.md#deploy-for-free-with-render-and-mongodb-atlas).
 
-**This is not guaranteed to be free.** AWS Free Tier eligibility and credits vary by account and region; the application needs at least 2 GB of RAM for a small demo, and video analysis may need more. EC2 compute, EBS storage, public IPv4, data transfer, and a domain can incur charges. Set billing alerts, check current prices, and use synthetic data only. Do not launch resources if possible charges are unacceptable.
+Use synthetic/demo data only. Free services may sleep, have limited memory, and can require account/payment verification; the ML video features may exceed free resources. If you have a strict $0 budget, do not enter payment details if a provider requests them. Confirm current free-plan eligibility and limits in [Render's docs](https://render.com/docs/free) and [MongoDB Atlas Free docs](https://www.mongodb.com/docs/atlas/tutorial/deploy-free-tier-cluster/) before starting.
 
-The AWS guide keeps ports 8080, 5000, 8000, and 27017 private; uses a domain and HTTPS for secure login cookies; and explains database persistence, backups, updates, and cleanup. No AWS infrastructure is created automatically by this repository.
-
-## Legacy hosting notes: Render
-
-The following Render-specific notes are retained for the existing optional `render.yaml` Blueprint and may not reflect current Render plan availability. The AWS deployment guide above is the primary hosted path; verify current Render pricing and behavior independently before using this legacy configuration.
-
-### Status and scope
-
-**The three-service Blueprint has not yet completed a successful deployment.** The optional Blueprint at the repository root (`render.yaml`) builds the frontend, API, and ML service from their Dockerfiles. These notes are retained for reference and are not the primary deployment guide.
-
-The Atlas `MONGO_URI` and shared `INTERNAL_API_KEY` must be entered directly in Render's protected environment-variable fields. A developer's local `.env` is ignored by Git and is never transferred to Render. Never send provider passwords, access tokens, database URIs, or secret keys in chat or commit them to this repository.
-
-This is a **free-tier hobby/demo setup**, not production hosting. Use synthetic data only. Free services can sleep when idle, have limited resources and usage, and may need account verification; a free/no-card signup is not guaranteed.
-
-### Services and request flow
-
-The root [`render.yaml`](./render.yaml) defines three Render Docker web services in the Singapore region:
-
-| Render service | Docker context | Purpose | Health check |
-| --- | --- | --- | --- |
-| `koshur-retailiq-web` | `frontend/` | Serves the built React app and proxies browser `/api/` requests to the API | `/healthz` |
-| `koshur-retailiq-api` | `backend/` | Express API, authentication, and MongoDB access | `/api/health` |
-| `koshur-retailiq-ml` | `ml-service/` | FastAPI forecasting and video-analysis endpoints | `/health` |
-
-MongoDB runs separately on MongoDB Atlas Free; it is not included in the Render services. The public request flow is:
-
-```text
-Browser ──HTTPS, same-origin──> Render web/Nginx ──HTTPS /api──> Render API ──> Atlas
-                                                        │
-                                                        └──HTTPS + INTERNAL_API_KEY──> Render ML service
-```
-
-The browser only calls the frontend's origin. Nginx forwards `/api/` to the API, supplies the API service's `Host` header for Render routing and preserves TLS SNI. The API calls ML using `ML_SERVICE_URL` and authenticates those calls with `INTERNAL_API_KEY`. The free Render services use their public HTTPS service URLs for service-to-service calls; do not replace them with local Compose hostnames such as `backend` or `ml-service`.
-
-### Implementation details
-
-- `render.yaml` describes the three free Docker web services, their Dockerfile/build contexts, health-check paths, and runtime environment variables.
-- The frontend image copies `frontend/nginx.conf.template` into Nginx's template directory. At container startup, the Nginx image substitutes only `PORT`, `BACKEND_URL`, and `BACKEND_HOST`; the filter is important because Nginx's own variables (for example `$http_host`) must remain intact.
-- The frontend uses `BACKEND_URL` for the upstream URL and `BACKEND_HOST` for the upstream `Host` header. The Blueprint's initial values point to the default `*.onrender.com` service names shown below. If Render assigns a different hostname, update both values.
-- The API accepts a comma-separated allowlist of exact `APP_ORIGIN` values for its CSRF origin check. This lets the API validate requests from the Blueprint frontend and the original `koshurproject.onrender.com` frontend.
-- Node-based image builds refresh Alpine packages and use a patched npm release. Web images use the slimmer Nginx Alpine variant and refresh its package set; the ML image applies available Debian security updates before installing Python dependencies.
-- The Dockerfiles honor the runtime `PORT` supplied by a hosting platform. The backend/frontend images include Docker health checks, while Docker Compose and Render configure the ML service health check explicitly.
-- Docker Compose remains a local option: it keeps MongoDB, API, and ML on its private Docker network, optionally accepts `APP_ORIGIN`, and preserves the incoming web host when proxying to the API.
-- The ML Docker build uses pip timeouts and retries for more resilient package downloads.
-
-### 1. Create the Atlas database
-
-1. Sign in to MongoDB Atlas and create a free cluster. Choose a region near the Render region where available.
-2. Create a **database user** for RetailIQ with access to the application database; do not use an Atlas account password as the database password.
-3. Configure the Atlas network access list to allow connections from the Render service's outbound IP ranges. Avoid opening database access to every IP address; if you temporarily choose a broad rule for a short-lived demo, understand that it exposes the database to connection attempts from the internet and remove that rule as soon as possible.
-4. Copy the Atlas `mongodb+srv://` connection string. Replace its username/password placeholders with the database user's credentials and use `retailiq` as the database name. Percent-encode any reserved characters in the username or password before placing them in a URI. Keep the final URI private.
-
-Atlas Free is a small development database. It is separate from Render's filesystem, so application records in MongoDB can persist across Render restarts, subject to Atlas limits and your own backup/export practices. Do not treat a free cluster as a backup system.
-
-### 2. Connect Render to the repository
-
-1. Push the repository and the `render.yaml` file to a Git provider, then sign in to Render and connect that repository. Select the branch you intend to deploy.
-2. In Render, create a **Blueprint** from the connected repository and select the root `render.yaml`.
-3. Review the three detected services. Keep each on the **Free** plan and deploy them in the same region.
-4. When Render requests values for variables marked `sync: false`, enter the Atlas URI for `MONGO_URI`. Generate a separate, strong random value for `INTERNAL_API_KEY`; enter the **identical key** for both the API and ML services. For example, generate a candidate locally with:
-
-   ```powershell
-   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-   ```
-
-   Do not copy the resulting secret into source files, screenshots, issue reports, or chat. Render generates `JWT_SECRET` from the Blueprint configuration.
-
-5. Let Render build and deploy all three services. Wait for each service's health check to pass before testing the site. If a build fails, open that service's Render logs, fix the configuration or code, push the correction, and sync/redeploy the Blueprint.
-
-### 3. Check service names and environment variables
-
-The Blueprint is initially configured for these default hostnames:
-
-| Service | Default public URL | Related setting |
-| --- | --- | --- |
-| Web | `https://koshur-retailiq-web.onrender.com` | API `APP_ORIGIN` must include this exact origin (no trailing slash) |
-| API | `https://koshur-retailiq-api.onrender.com` | Web `BACKEND_URL` includes `https://`; `BACKEND_HOST` is the hostname only |
-| ML | `https://koshur-retailiq-ml.onrender.com` | API `ML_SERVICE_URL` includes `https://` |
-
-The names may be unavailable or changed by Render. Confirm the actual URL for each service in its dashboard before testing. If any URL differs, update the corresponding values in `render.yaml` and sync the Blueprint:
-
-- API `APP_ORIGIN` = comma-separated exact public web origins, such as `https://actual-web-name.onrender.com,https://koshurproject.onrender.com`.
-- API `ML_SERVICE_URL` = full public ML URL, such as `https://actual-ml-name.onrender.com`.
-- Web `BACKEND_URL` = full public API URL, such as `https://actual-api-name.onrender.com`.
-- Web `BACKEND_HOST` = the API hostname only, such as `actual-api-name.onrender.com` (no scheme or path).
-
-The other Blueprint-managed values are `NODE_ENV=production`, generated `JWT_SECRET`, prompted `MONGO_URI`, and the shared prompted `INTERNAL_API_KEY`. Render supplies `PORT` when starting each service. Keep the frontend same-origin `/api` proxy; do not point browser code directly at the API or MongoDB.
-
-### 4. Verify the public deployment
-
-After all three Render health checks pass, substitute the actual web hostname and run these checks from PowerShell:
-
-```powershell
-$webUrl = 'https://your-web-service.onrender.com'
-curl.exe -fsS "$webUrl/healthz"
-curl.exe -fsS "$webUrl/api/health"
-```
-
-The first request should return `ok`; the second should return the API health JSON. Then open `https://<web-hostname>` in a browser and register a test account. Confirm that registration/login, a protected page, and one basic product operation work. Forecast generation additionally checks the API-to-ML route and requires sales data; test it only after confirming the ML service is healthy and the shared internal key matches.
-
-If the first request after inactivity is slow, wait for the free service to wake and retry. For failures, inspect each service's deploy/runtime logs in Render and confirm the health path, service URL, and environment values. Never include secret values when sharing logs.
-
-### Optional Google sign-in
-
-Google sign-in is not required for deployment. If enabling it, add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` to the API service in Render. Set the Google OAuth client's authorized redirect URI to exactly `https://<web-hostname>/api/auth/google/callback`, save the provider settings, and redeploy/restart the API. Keep the client secret private. The callback hostname must match the public web origin, because the browser enters through the frontend proxy.
-
-### Redeployment, persistence, and free-tier limits
-
-- To publish code changes, commit and push them to the connected branch; Render will deploy the updated service(s), or use the Blueprint dashboard to sync and deploy.
-- Database records live in Atlas, not on Render's containers. Uploaded video files and other local files are temporary and must not be expected to survive restarts or redeploys.
-- Free Render services can spin down when idle, and the first request afterward may be slow. Free resources and usage are limited; availability and signup verification requirements can change.
-- Atlas Free is intended for development/evaluation and has capacity limits. Configure database access and backups appropriate to the data; this README's free setup is not approved for real store/customer data.
-- Render may require account or payment-card verification even for a free plan. If that happens, stop rather than entering payment details unless you choose to do so yourself.
-
-See [Render's free-instance limits](https://render.com/docs/free), [Render Blueprint specification](https://render.com/docs/blueprint-spec), and [MongoDB Atlas Free cluster information](https://www.mongodb.com/docs/atlas/tutorial/deploy-free-tier-cluster/) for current provider requirements and limits.
-
-### Preparation and verification performed for this repository
-
-The following work was completed locally while preparing the free deployment. It does **not** mean the three Blueprint services are running publicly:
-
-1. Added `render.yaml` with the API, ML, and frontend service definitions, Free plans, health checks, generated JWT secret, and prompted Atlas/internal-key secrets.
-2. Converted the frontend Nginx configuration to a startup template so the same image can proxy to the local Compose API or a public Render API.
-3. Updated the Docker health checks and server startup commands to honor the runtime `PORT`, without removing their local defaults.
-4. Added the optional `APP_ORIGIN` CSRF-origin setting and a regression test for requests arriving through the public frontend origin.
-5. Kept the local Compose topology intact and configured the proxy to retain the browser's host when it forwards requests to the API.
-6. Built and started the local Compose stack. Port 8080 was already occupied, so this run used `WEB_PORT=8081` in the PowerShell process; `.env` was not changed for that workaround.
-7. Checked the resulting local deployment: all four Compose containers (MongoDB, ML service, API, and frontend) reported healthy; Nginx's generated configuration passed `nginx -T`; `http://localhost:8081/healthz` returned HTTP 200; and the same-origin `http://localhost:8081/api/health` request returned HTTP 200.
-8. Ran the backend tests inside the running Compose backend, including the MongoDB-backed purchase-order/stock-ledger integration test: **38 passed, 0 failed, 0 skipped**. Also ran the frontend production build successfully, the ML test suite (**13 passed**), and the backend production dependency audit (**0 vulnerabilities**). Compose configuration validation and `git diff --check` passed.
-
-To repeat the local verification (from the repository root in PowerShell):
-
-```powershell
-docker compose --env-file .env config --quiet
-$env:WEB_PORT = '8081'  # This is the port used for the verification run.
-docker compose --env-file .env up --build -d
-docker compose --env-file .env ps
-curl.exe -fsS http://localhost:8081/healthz
-curl.exe -fsS http://localhost:8081/api/health
-docker compose --env-file .env exec -T backend npm test
-```
-
-For code-level checks outside the container, run `npm test` and `npm audit --omit=dev --audit-level=high` from `backend/`, `npm run build` from `frontend/`, and `python -m pytest -q` from `ml-service/`. These checks validate the local application and image configuration; they do not substitute for deploying to AWS and checking the actual public URL.
+The Blueprint uses same-origin frontend `/api` proxying, separate health checks, and protected environment variables. Never commit `.env` or paste secrets into chat. Uploaded files are temporary; retain important data in Atlas and make separate backups.
 
 ## Store-owner workflow
 

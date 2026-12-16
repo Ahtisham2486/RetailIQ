@@ -1,17 +1,16 @@
-# RetailIQ: Local Run and AWS EC2 Deployment
+# RetailIQ: Local Run and Free Render Deployment
 
-This guide covers running RetailIQ locally and deploying the full Docker Compose stack to an AWS EC2 Linux host. The EC2 host runs the frontend, API, ML service, and MongoDB; Caddy provides public HTTPS in front of the frontend.
+This guide covers running RetailIQ locally and deploying its frontend, API, and ML service with the repository's Render Blueprint. MongoDB runs separately on MongoDB Atlas.
 
-> **Free Tier warning:** AWS Free Tier offers, account eligibility, and credits vary by signup date and region, and may be time-limited. RetailIQ runs four containers, including a Python/OpenCV service; a 1-GB micro instance is not a suitable target. A 2-GB instance is a demo minimum, and may be billable; video analysis may need more memory. Storage, public IPv4, data transfer, DNS/domain registration, and other resources can also incur charges. Check the [AWS Free Tier terms](https://aws.amazon.com/free/), [EC2 pricing](https://aws.amazon.com/ec2/pricing/), and [AWS Pricing Calculator](https://calculator.aws/) before launching. Do not proceed if your requirement is guaranteed $0 and your account does not explicitly cover the required resources.
+> **Free-plan warning:** Free hosting is for evaluation, not production. Render service availability, resource limits, signup checks, and payment-card requirements can change; free services may sleep when idle and have limited memory. Atlas Free is also limited. If a provider asks you to add a payment method and you want to keep a strict $0 budget, stop and do not enter it. Check the current provider terms before creating resources.
 
 ## Requirements
 
 - Git
 - Docker Desktop with Docker Compose, for the recommended local run
 - Node.js 22 and Python 3.12+ only if running tests or services directly on your computer
-- An AWS account with permission to create EC2, security groups, and billing alerts
-- A domain name for public HTTPS (domain registration may cost extra)
-- Git and Docker Compose on the EC2 host
+- A GitHub account with this repository pushed to a branch
+- Render and MongoDB Atlas accounts
 - Optional Google OAuth credentials if Google sign-in is required
 
 ## Run locally with Docker Compose
@@ -189,121 +188,42 @@ Invoke-RestMethod http://localhost:8080/api/health
 Invoke-RestMethod http://localhost:8080/api/auth/providers
 ```
 
-## Deploy on AWS EC2 with Docker Compose
+## Deploy for free with Render and MongoDB Atlas
 
-This deployment uses one Linux VM and the repository's existing `docker-compose.yml`. It keeps MongoDB on the same host in a Docker volume, so you do not need a separate database service. It is intended for a private demo with synthetic data, not a production store. The VM's root disk is the only database copy unless you configure and test backups.
+The root `render.yaml` already defines three Docker web services: React/Nginx frontend, Express API, and FastAPI ML service. MongoDB Atlas is the separate database. Use synthetic/demo data only.
 
-### 1. Check eligibility and set billing safeguards
+### Fast path
 
-1. In the AWS Billing console, confirm what Free Tier plan, credits, and EC2 offers apply to your account and chosen region. AWS Free Tier is not a guarantee that every resource below is free for the life of the app.
-2. Set an AWS Budget and billing alerts before creating resources. Alerts notify you; they do **not** automatically stop resources or cap charges.
-3. This stack needs at least 2 GB RAM for a small demo. Choose an EC2 instance only if the AWS launch page confirms its current eligibility for your account; a 1-GB `t3.micro` is not recommended. Use at least 4 GB for video analysis, and expect this to be billable unless your account's credits or offers explicitly cover it.
-4. Budget for an EBS disk, a public IPv4 address, outbound data, and a domain. A stable Elastic IP can have separate charges. Check the current prices before continuing.
+1. **Push the repo to GitHub.** In VS Code, review Source Control and commit/push the intended code and configuration. Do not commit `.env`, API keys, or passwords. Render can only deploy commits that exist on the selected remote branch.
+2. **Create Atlas database.** In MongoDB Atlas, create a free cluster, a database user, and a database named `retailiq`. Copy its `mongodb+srv://` URI and replace the username/password placeholders. URL-encode special characters in credentials. Keep this URI private.
+3. **Allow database access.** In Atlas Network Access, add the Render service's outbound IP ranges if available for your service/region. Avoid `0.0.0.0/0`; that allows connections from anywhere. If you cannot safely determine a restricted rule that works for the current Render plan, stop and check provider guidance rather than making the database public.
+4. **Create the Render Blueprint.** Sign in to Render, choose **New → Blueprint**, connect the GitHub repository, select the branch containing `render.yaml`, and review the three services. Keep all on **Free** if the option is available and your account confirms it is free.
+5. **Enter secrets when prompted.** Set `MONGO_URI` to the Atlas URI. Generate an internal key on your computer with:
 
-If you cannot accept possible charges, stop here rather than launching an instance. A billing alert is not a spending limit.
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
 
-### 2. Create and secure the EC2 host
+   Enter the same generated `INTERNAL_API_KEY` for both the API and ML services. Do not share or commit it. The Blueprint generates `JWT_SECRET` automatically.
 
-1. In the EC2 console, launch an Ubuntu Server 24.04 LTS 64-bit instance in a region near your users. Select adequate memory as above and a modest encrypted gp3 root volume (20 GiB is a reasonable starting point for a demo; Docker images and database data use it).
-2. Create a security group with inbound rules for:
-   - SSH (TCP 22) from **My IP** only.
-   - HTTP (TCP 80) and HTTPS (TCP 443) from the internet for Caddy and certificate issuance.
-3. Do **not** expose ports 8080, 5000, 8000, or 27017. The API, ML service, and MongoDB should remain on the private Docker network.
-4. Before relying on the deployment, create a DNS `A` record for your domain pointing to the instance's public IPv4 address. If that address changes after a stop/start, update DNS; an Elastic IP avoids that but may add cost.
+6. **Deploy and wait for health checks.** All three services should become healthy. Use the actual service URLs displayed in Render. If Render assigns different URLs, update the API's `APP_ORIGIN` and `ML_SERVICE_URL`, and the frontend's `BACKEND_URL` and `BACKEND_HOST` in `render.yaml`, then commit, push, and sync the Blueprint.
+7. **Verify the web service.** Replace the URL with the actual frontend URL from Render:
 
-Download and protect the EC2 SSH key when prompted. Connect from PowerShell using the key path and public IP shown in the EC2 console:
+   ```powershell
+   $webUrl = 'https://your-web-service.onrender.com'
+   curl.exe -fsS "$webUrl/healthz"
+   curl.exe -fsS "$webUrl/api/health"
+   ```
 
-```powershell
-ssh -i .\your-ec2-key.pem ubuntu@YOUR_EC2_PUBLIC_IP
-```
+   Open the frontend URL, register a fresh test user, and try a basic product operation. Forecasting also requires sales history and a healthy ML service.
 
-### 3. Install Docker and get the project
+### Free-plan tradeoffs and troubleshooting
 
-On the EC2 host, install Docker Engine and its Compose plugin using the [official Docker Ubuntu instructions](https://docs.docker.com/engine/install/ubuntu/). Add the `ubuntu` login to the Docker group so it can run the commands below, then disconnect and reconnect to apply the group change:
+- Free services may sleep after inactivity, causing the first request to be slow, and have limited CPU/RAM. This project has a Python/OpenCV ML service; video analysis and some model workloads may exceed free memory or time limits. If health checks fail, inspect that service's logs. Do not assume upgrading is free.
+- Uploaded videos and container-local files are temporary. Keep database records in Atlas and export/backup important demo data yourself.
+- If Render asks for a payment method or upgrade and your budget is strictly $0, stop; do not enter payment details. Provider eligibility and limits can change.
+- Never share `.env`, database URIs, internal keys, OAuth secrets, or logs containing secret values.
+- Google sign-in is optional. If enabled, add its credentials as protected API environment variables and register the exact redirect URI `https://<frontend-hostname>/api/auth/google/callback`.
+- For code updates, push the reviewed branch connected to Render and let it redeploy. Check service logs and health endpoints after each deploy.
 
-```bash
-sudo usermod -aG docker ubuntu
-exit
-```
-
-Docker group membership grants root-equivalent access. After reconnecting, verify `docker --version` and `docker compose version`.
-
-Clone the repository and create the private environment file:
-
-```bash
-git clone https://github.com/Ahtisham2486/koshurProject.git retailiq
-cd retailiq
-cp .env.example .env
-chmod 600 .env
-nano .env
-```
-
-If the repository is private, use a protected SSH deploy key; do not put a GitHub token in the clone URL or shell history. In `.env`, set unique random values for `MONGO_PASSWORD`, `JWT_SECRET`, and `INTERNAL_API_KEY`. For each secret, generate a different value with `openssl rand -hex 32`; keep the output in a password manager and never paste it into Git or chat. Set these deployment values:
-
-```dotenv
-WEB_PORT=127.0.0.1:8080
-APP_ORIGIN=https://retail.example.com
-GOOGLE_REDIRECT_URI=https://retail.example.com/api/auth/google/callback
-RTSP_ALLOWED_HOSTS=
-```
-
-Replace `retail.example.com` with your actual hostname. Leave the Google redirect URI unused unless you enable Google sign-in; if enabled, register that exact callback in Google Cloud. Leave `RTSP_ALLOWED_HOSTS` blank unless you deliberately configure and secure camera access. Do not add a public MongoDB port.
-
-### 4. Build and start the app
-
-From the project directory on EC2, validate the Compose file, build one image at a time to reduce peak memory use, and start the stack:
-
-```bash
-docker compose --env-file .env config --quiet
-docker compose --env-file .env build --parallel 1
-docker compose --env-file .env up -d
-docker compose --env-file .env ps
-```
-
-Wait until `mongo`, `ml-service`, `backend`, and `frontend` report healthy. Check logs if a container exits:
-
-```bash
-docker compose --env-file .env logs --tail 100
-```
-
-The database is stored in the `mongo_data` Docker volume on the EC2 disk. `docker compose down` preserves it; `docker compose down --volumes` permanently deletes it.
-
-### 5. Put HTTPS in front of the app
-
-Install Caddy on Ubuntu using its [official instructions](https://caddyserver.com/docs/install#debian-ubuntu-raspbian). Make sure the domain's DNS points to the EC2 public IP and the security group allows inbound ports 80 and 443. Edit `/etc/caddy/Caddyfile` and add:
-
-```caddy
-retail.example.com {
-    reverse_proxy 127.0.0.1:8080
-}
-```
-
-Replace the example hostname, then validate/reload Caddy:
-
-```bash
-sudo caddy validate --config /etc/caddy/Caddyfile
-sudo systemctl reload caddy
-```
-
-Caddy obtains and renews HTTPS certificates automatically when DNS and inbound connectivity are correct. Do not make port 8080 public. HTTPS is required for the app's production secure login cookies.
-
-### 6. Verify and create the first account
-
-From PowerShell on your computer, replace the example hostname:
-
-```powershell
-$webUrl = 'https://retail.example.com'
-curl.exe -fsS "$webUrl/healthz"
-curl.exe -fsS "$webUrl/api/health"
-```
-
-The first request should return `ok`; the second should return API health JSON. Open the HTTPS URL, register a new account, then test login and a basic product operation. Forecasting also requires sales history and a healthy ML container. Test video processing only when the VM has sufficient memory.
-
-### Maintenance, persistence, and cleanup
-
-- To deploy a reviewed update, connect to the host, back up the database, run `git pull --ff-only`, then run `docker compose --env-file .env up --build -d`. Do not overwrite or commit `.env`.
-- Uploaded videos and other files in containers are temporary. Keep database backups outside the EC2 instance and test a restore; the Docker volume alone does not protect against disk or instance loss.
-- Check EC2, EBS, IPv4, data-transfer, and domain costs in AWS Billing. Stopping an instance can stop compute charges but does not necessarily stop storage or address charges. Removing resources can permanently delete data; take and verify a backup before deleting the instance or volume.
-- This single-host demo has no high availability, automatic database backup, or production monitoring. Do not use real store/customer data until you have a security review, tested backups, recovery plan, and a suitable paid hosting budget.
-
-Useful current references: [AWS Free Tier](https://aws.amazon.com/free/), [EC2 pricing](https://aws.amazon.com/ec2/pricing/), [AWS Pricing Calculator](https://calculator.aws/), and [Docker Engine for Ubuntu](https://docs.docker.com/engine/install/ubuntu/).
+Check current [Render free-service details](https://render.com/docs/free), [Render Blueprint docs](https://render.com/docs/blueprint-spec), and [MongoDB Atlas free-cluster guidance](https://www.mongodb.com/docs/atlas/tutorial/deploy-free-tier-cluster/) before starting; free tiers and verification policies can change.
