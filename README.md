@@ -2,7 +2,7 @@
 
 RetailIQ is a full-stack retail-operations and intelligence application for independent store owners. It combines a product catalog, sales imports, reason-coded stock control, supplier and purchase-order workflows, inventory insights, demand forecasts, an account-scoped assistant, and optional anonymous footfall analytics.
 
-> **New here?** Begin with [Team quick start](#team-quick-start) to clone, run, and contribute safely. Then see [Store-owner workflow](#store-owner-workflow), [Free hobby hosting on Render](#free-hobby-hosting-on-render), or [INTERVIEW_QA.md](./INTERVIEW_QA.md).
+> **New here?** Begin with [Team quick start](#team-quick-start) to clone, run, and contribute safely. Then see [Store-owner workflow](#store-owner-workflow), [AWS EC2 deployment](#deploy-on-aws-ec2), or [INTERVIEW_QA.md](./INTERVIEW_QA.md).
 
 ## Team quick start
 
@@ -100,7 +100,7 @@ git commit -m "Describe the change"
 git push -u origin feature/short-task-name
 ```
 
-If you changed other files, replace `README.md` with the exact paths you edited (or list several paths after `git add --`). Replace the example branch name with your actual branch. Then open GitHub, create a **Pull Request** from your feature branch into `main`, describe what changed and how you tested it, and wait for review before merging. Render auto-deploys changes from its connected branch, so merge reviewed work to `main` rather than asking teammates to push to the production branch directly.
+If you changed other files, replace `README.md` with the exact paths you edited (or list several paths after `git add --`). Replace the example branch name with your actual branch. Then open GitHub, create a **Pull Request** from your feature branch into `main`, describe what changed and how you tested it, and wait for review before merging. For the EC2 deployment, pull reviewed changes onto the server and redeploy using the steps in [README2.md](./README2.md).
 
 ### 6. Keep your branch current and resolve conflicts safely
 
@@ -145,7 +145,7 @@ git branch -d feature/short-task-name
 
 ### Request and data flow
 
-The following private-network path describes the local Docker Compose deployment; the free Render request path is documented separately below.
+The following private-network path describes the Docker Compose deployment used locally and on the single-host AWS EC2 demo. The AWS deployment steps are documented separately below.
 
 ```text
 Browser ──same-origin HTTP──> Nginx (React static files + /api proxy)
@@ -170,9 +170,9 @@ The browser does not connect directly to MongoDB or the ML service. Each private
 | `videoanalyses` | Aggregate analytics and metadata; uploaded source videos are temporary |
 | `aiconversations` | Account assistant conversation history |
 
-## Deploy with Docker Compose
+## Run locally with Docker Compose
 
-The Compose deployment builds and runs the complete application. Only the web frontend is published to the host; MongoDB and the API/forecasting services stay on the private Compose network. MongoDB data is stored in the named `mongo_data` volume. The deployment is suitable for local evaluation and a single Docker host; internet access requires the production checklist below.
+Docker Compose builds and runs the complete application locally. Only the web frontend is published to the host; MongoDB and the API/forecasting services stay on the private Compose network. MongoDB data is stored in the named `mongo_data` volume. For the recommended hosted Docker deployment, follow [README2.md](./README2.md).
 
 ### Requirements
 
@@ -221,8 +221,6 @@ docker compose down
 
 `docker compose down` keeps your database volume. To permanently remove the local MongoDB data as well, run `docker compose down --volumes`. Back up the MongoDB volume or use a managed MongoDB service before relying on real business data. Do not commit `.env` or publish your deployment secrets.
 
-For an internet-facing deployment, run this stack on a Docker-capable host behind a TLS-terminating reverse proxy, and configure DNS and HTTPS there. This Compose setup is a practical single-host deployment, not a highly available or managed cloud service.
-
 ### Verify the deployment
 
 ```powershell
@@ -258,11 +256,21 @@ npm run demo-csv
 
 Import `backend/sample-data/sales_demo.csv` on the Sales page. Its final rows intentionally demonstrate CSV validation errors.
 
-## Free hobby hosting on Render
+## Deploy on AWS EC2
+
+The recommended hosted path for this repository is the existing four-container Docker Compose stack on one Ubuntu EC2 host, with Caddy providing HTTPS. MongoDB runs on the host in a persistent Docker volume. Follow the step-by-step [AWS EC2 deployment guide in README2.md](./README2.md#deploy-on-aws-ec2-with-docker-compose).
+
+**This is not guaranteed to be free.** AWS Free Tier eligibility and credits vary by account and region; the application needs at least 2 GB of RAM for a small demo, and video analysis may need more. EC2 compute, EBS storage, public IPv4, data transfer, and a domain can incur charges. Set billing alerts, check current prices, and use synthetic data only. Do not launch resources if possible charges are unacceptable.
+
+The AWS guide keeps ports 8080, 5000, 8000, and 27017 private; uses a domain and HTTPS for secure login cookies; and explains database persistence, backups, updates, and cleanup. No AWS infrastructure is created automatically by this repository.
+
+## Legacy hosting notes: Render
+
+The following Render-specific notes are retained for the existing optional `render.yaml` Blueprint and may not reflect current Render plan availability. The AWS deployment guide above is the primary hosted path; verify current Render pricing and behavior independently before using this legacy configuration.
 
 ### Status and scope
 
-The deployment configuration is committed to the repository's `main` branch. **The three-service Blueprint has not yet completed a successful deployment.** The existing one-service Render setup originally failed because the repository had no root-level `Dockerfile`. A root `Dockerfile` now builds the frontend for that service; it does not run the API or ML service. Use the Blueprint at the repository root (`render.yaml`) to deploy the complete application because it specifies all three service Dockerfiles and build contexts.
+**The three-service Blueprint has not yet completed a successful deployment.** The optional Blueprint at the repository root (`render.yaml`) builds the frontend, API, and ML service from their Dockerfiles. These notes are retained for reference and are not the primary deployment guide.
 
 The Atlas `MONGO_URI` and shared `INTERNAL_API_KEY` must be entered directly in Render's protected environment-variable fields. A developer's local `.env` is ignored by Git and is never transferred to Render. Never send provider passwords, access tokens, database URIs, or secret keys in chat or commit them to this repository.
 
@@ -294,8 +302,8 @@ The browser only calls the frontend's origin. Nginx forwards `/api/` to the API,
 - The frontend image copies `frontend/nginx.conf.template` into Nginx's template directory. At container startup, the Nginx image substitutes only `PORT`, `BACKEND_URL`, and `BACKEND_HOST`; the filter is important because Nginx's own variables (for example `$http_host`) must remain intact.
 - The frontend uses `BACKEND_URL` for the upstream URL and `BACKEND_HOST` for the upstream `Host` header. The Blueprint's initial values point to the default `*.onrender.com` service names shown below. If Render assigns a different hostname, update both values.
 - The API accepts a comma-separated allowlist of exact `APP_ORIGIN` values for its CSRF origin check. This lets the API validate requests from the Blueprint frontend and the original `koshurproject.onrender.com` frontend.
-- The root `Dockerfile` is a frontend-only compatibility build for a Render web service configured with the repository root as its Docker context. Its `.dockerignore` includes only the Dockerfile and frontend build files, excluding the local `.env` and unrelated backend/ML sources. The full three-service deployment remains defined by `render.yaml`.
-- The backend, ML, and frontend Dockerfiles honor the runtime `PORT` supplied by a hosting platform and use a health check against the actual listening port. Defaults keep local Docker Compose working.
+- Node-based image builds refresh Alpine packages and use a patched npm release. Web images use the slimmer Nginx Alpine variant and refresh its package set; the ML image applies available Debian security updates before installing Python dependencies.
+- The Dockerfiles honor the runtime `PORT` supplied by a hosting platform. The backend/frontend images include Docker health checks, while Docker Compose and Render configure the ML service health check explicitly.
 - Docker Compose remains a local option: it keeps MongoDB, API, and ML on its private Docker network, optionally accepts `APP_ORIGIN`, and preserves the incoming web host when proxying to the API.
 - The ML Docker build uses pip timeouts and retries for more resilient package downloads.
 
@@ -395,7 +403,7 @@ curl.exe -fsS http://localhost:8081/api/health
 docker compose --env-file .env exec -T backend npm test
 ```
 
-For code-level checks outside the container, run `npm test` and `npm audit --omit=dev --audit-level=high` from `backend/`, `npm run build` from `frontend/`, and `python -m pytest -q` from `ml-service/`. These checks validate the local application and image configuration; they do not substitute for deploying to Render and checking the actual public URLs.
+For code-level checks outside the container, run `npm test` and `npm audit --omit=dev --audit-level=high` from `backend/`, `npm run build` from `frontend/`, and `python -m pytest -q` from `ml-service/`. These checks validate the local application and image configuration; they do not substitute for deploying to AWS and checking the actual public URL.
 
 ## Store-owner workflow
 
@@ -648,66 +656,6 @@ db.videoanalyses.countDocuments()
 ```
 
 Do not query or share password hashes, session cookies, OAuth secrets, or real customer data. MongoDB Compass can connect to a database only if you deliberately configure a secure tunnel or a host-side MongoDB port; the default Compose setup does not expose one. `docker compose down` preserves data, while `docker compose down --volumes` permanently deletes the local database volume.
-
-## Internet deployment checklist
-
-1. Use a Docker-capable Linux host and a domain name. Configure a TLS reverse proxy (for example, Caddy, Traefik, or managed ingress) in front of the frontend container. Publish only HTTPS/443; keep MongoDB, backend, and ML service on the private Compose network. Forward the external `Host` and `X-Forwarded-Proto` headers so cookie and same-origin checks see the public HTTPS URL.
-2. Create a production `.env` with unique high-entropy `JWT_SECRET`, `INTERNAL_API_KEY`, and MongoDB credentials. If the TLS proxy runs on the same host, set `WEB_PORT=127.0.0.1:8080` (or another loopback port) so the application is not directly published on every interface. Never commit `.env`.
-3. For Google OAuth, register the exact HTTPS callback URI, then set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` to match the public domain.
-4. Remove or change the shared demo account and synthetic records before opening access to users. Configure encrypted, tested backups and restore procedures for business data.
-5. Start with `docker compose --env-file .env up --build -d`; verify `docker compose --env-file .env ps`, `https://your-domain/healthz`, Google sign-in (if enabled), and the end-to-end walkthrough above.
-
-This is a single-host Compose deployment, not a high-availability platform. Production operations still need TLS, secret management, database backups, monitoring, and a plan for scaling the in-memory rate limiter/live-camera sessions.
-
-## Deploy to the internet
-
-For the simplest first public deployment, use a small Ubuntu VPS with Docker Compose and Caddy. This keeps the app deployable without exposing MongoDB or the backend directly. You need a domain name, VPS administrator access, and a server with Docker Engine/Compose installed. Use your own Git clone URL in place of the placeholder below.
-
-1. **Point your domain to the server.** Add an `A` record for your domain (and `www` if needed) to the VPS public IPv4 address. Allow inbound ports **80 and 443** in the VPS firewall/security group; allow SSH only from trusted addresses.
-2. **Install Caddy on the VPS** using the official Caddy installation instructions for your Linux distribution. Caddy will obtain and renew the HTTPS certificate automatically once DNS is pointing correctly and ports 80/443 are reachable.
-3. **Clone and configure RetailIQ:**
-
-   ```bash
-   sudo mkdir -p /opt/retailiq
-   sudo chown "$USER":"$USER" /opt/retailiq
-   git clone <YOUR_GIT_REPOSITORY_URL> /opt/retailiq/app
-   cd /opt/retailiq/app
-   cp .env.example .env
-   ```
-
-   Edit `.env` on the server. Replace `JWT_SECRET`, `INTERNAL_API_KEY`, and `MONGO_PASSWORD` with three different strong random secrets; set an alphanumeric MongoDB password for the current connection-string format. Set `WEB_PORT=127.0.0.1:8080`. Do not upload or commit your development `.env`. Keep the demo account private; change/remove it and its synthetic data before opening the site publicly.
-
-   Generate random values on the host if OpenSSL is available:
-
-   ```bash
-   openssl rand -hex 32
-   ```
-
-   Run it separately for each secret and store the values in a password manager.
-
-4. **Configure Caddy.** Add a site block to the Caddy configuration (commonly `/etc/caddy/Caddyfile`), replacing the hostname:
-
-   ```caddy
-   retail.example.com {
-       reverse_proxy 127.0.0.1:8080
-   }
-   ```
-
-   Validate/reload Caddy using your Linux distribution's service manager, for example `sudo systemctl reload caddy`. The proxy must preserve the original `Host` and HTTPS protocol headers; Caddy's `reverse_proxy` does this by default.
-
-5. **Build and start RetailIQ:**
-
-   ```bash
-   docker compose --env-file .env config --quiet
-   docker compose --env-file .env up --build -d
-   docker compose --env-file .env ps
-   ```
-
-6. **Verify the public app:** open `https://retail.example.com`, create a non-demo owner account, and check `https://retail.example.com/healthz` and `https://retail.example.com/api/health`. Test catalog search, a barcode scanner if available, a stock adjustment, and a purchase-order receipt. Review `docker compose --env-file .env logs --tail 100 backend frontend ml-service mongo` if anything is unhealthy.
-7. **Optional Google sign-in:** register `https://retail.example.com/api/auth/google/callback` in Google Cloud, then configure the Google client settings in `.env` and recreate the backend: `docker compose --env-file .env up --build -d backend`.
-8. **Before using real store data:** configure automated encrypted MongoDB backups, test a restore, set up host/security updates and monitoring, and remove all demo accounts/data. `docker compose down` keeps the database volume; `docker compose down --volumes` deletes it.
-
-For updates, fetch the reviewed release/branch, then run `docker compose --env-file .env up --build -d` from the application directory. Back up the database before application/schema updates. A VPS outage takes the site offline; use managed database/hosting and a tested recovery plan if the store depends on continuous access.
 
 ## Configuration
 

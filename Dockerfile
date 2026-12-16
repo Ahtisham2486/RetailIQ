@@ -2,11 +2,13 @@ FROM node:22-alpine AS build
 
 WORKDIR /app
 COPY frontend/package*.json ./
+RUN apk upgrade --no-cache && npm install --global npm@12.2.2
 RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM nginx:alpine
+FROM nginx:alpine-slim
+RUN apk upgrade --no-cache
 ENV PORT=80 \
     BACKEND_URL=https://koshur-retailiq-api.onrender.com \
     BACKEND_HOST=koshur-retailiq-api.onrender.com \

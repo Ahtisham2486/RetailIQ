@@ -2,11 +2,13 @@ FROM node:22-alpine AS build
 
 WORKDIR /app
 COPY package*.json ./
+RUN apk upgrade --no-cache && npm install --global npm@12.2.2
 RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginx:alpine
+FROM nginx:alpine-slim
+RUN apk upgrade --no-cache
 ENV PORT=80 \
     BACKEND_URL=http://backend:5000 \
     BACKEND_HOST=backend:5000 \
