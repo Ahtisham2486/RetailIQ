@@ -343,7 +343,7 @@ Google sign-in is intentionally optional. With missing settings the email/passwo
 
 Local development uses three terminals, plus a MongoDB instance (local or MongoDB Atlas).
 
-1. **Backend:** copy `backend/.env.example` to `backend/.env`, set `MONGO_URI` and a long random `JWT_SECRET`, and use the same random `INTERNAL_API_KEY` in both backend and ML service. Then:
+1. **Backend:** copy `backend/.env.example` to `backend/.env`, set `MONGO_URI` and a long random `JWT_SECRET`, and use the same random `INTERNAL_API_KEY` in both backend and ML service. Keep `APP_ORIGIN=http://localhost:5173` for the local Vite frontend. Then:
 
    ```powershell
    Copy-Item .\backend\.env.example .\backend\.env
@@ -533,7 +533,7 @@ The root `.env` configures Docker Compose. `backend/.env` configures the backend
 | `LLM_MODEL` | Optional model name used when an LLM key is configured |
 | `MONGO_URI` | MongoDB connection string for local backend development |
 | `ML_SERVICE_URL` | Forecasting-service URL; Compose configures its internal address |
-| `APP_ORIGIN` | Optional comma-separated allowlist of exact public frontend origins for CSRF checks behind a cloud proxy |
+| `APP_ORIGIN` | Comma-separated allowlist of exact frontend origins for CSRF checks; the backend defaults to `http://localhost:5173` outside production |
 
 ## Troubleshooting
 
@@ -542,7 +542,8 @@ The root `.env` configures Docker Compose. `backend/.env` configures the backend
 | `docker compose` reports a missing variable | Copy `.env.example` to `.env`, replace the required secret placeholders, and pass `--env-file .env` to Compose. |
 | Port 8080 is already in use | Set `WEB_PORT` to another host port, then restart with `docker compose --env-file .env up -d`. |
 | A service is unhealthy or the page shows API offline | Run `docker compose --env-file .env ps` and inspect `docker compose --env-file .env logs --tail 100 backend frontend ml-service mongo`. |
-| Login or a protected request fails after proxy setup | Keep frontend and API same-origin, ensure the proxy forwards the original `Host` and HTTPS protocol, and sign in again to refresh session/CSRF cookies. |
+| Local login or registration says cross-origin requests are not allowed | Keep `APP_ORIGIN=http://localhost:5173` in `backend/.env`, open the frontend at that exact origin, and restart the backend. The backend logs sanitized API error details in its terminal. |
+| Login or a protected request fails after production proxy setup | Keep frontend and API same-origin, ensure the proxy forwards the original `Host` and HTTPS protocol, and sign in again to refresh session/CSRF cookies. |
 | Forecast generation reports unavailable/no sales | Confirm the ML container is healthy and that the account has imported sales whose SKUs exist in its product catalog. Check backend and ML logs. |
 | Google button stays disabled or callback fails | Check that all three Google variables are non-empty and the registered callback URI exactly matches `GOOGLE_REDIRECT_URI`. Google consent/testing-user settings must also allow the account. |
 | CSV rows are rejected | Check the required headers, SKU spelling, date format for sales, whole-number stock/quantities, and row-level error messages. Product imports reject existing SKUs; sales imports require an existing product SKU. |

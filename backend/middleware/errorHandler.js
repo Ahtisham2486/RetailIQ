@@ -28,8 +28,22 @@ export const errorHandler = (err, req, res, next) => {
     statusCode = 413;
     code = 'PAYLOAD_TOO_LARGE';
     message = 'Request is too large';
+  }
+
+  const logEntry = {
+    statusCode,
+    code,
+    method: req.method,
+    path: req.path,
+    errorName: err.constructor?.name || err.name || 'Error',
+    ...req.csrfOriginMismatch,
+  };
+  const logLine = `[api:error] ${JSON.stringify(logEntry)}`;
+  if (statusCode >= 500) {
+    console.error(logLine);
+    console.error(err);
   } else {
-    console.error(err); // full details only in the server log
+    console.warn(logLine);
   }
 
   res.status(statusCode).json({ success: false, message, code });

@@ -127,6 +127,34 @@ test('same-origin requests work with an explicit external port', async () => {
   assert.equal(r.status, 400);
   assert.equal(r.body.code, 'VALIDATION_ERROR');
 });
+test('local Vite origin is allowed in development when APP_ORIGIN is unset', async () => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  const previousAppOrigin = process.env.APP_ORIGIN;
+  process.env.NODE_ENV = 'development';
+  delete process.env.APP_ORIGIN;
+  try {
+    const challenge = await fetch(base + '/api/auth/csrf');
+    const { data: { csrfToken } } = await challenge.json();
+    const cookie = challenge.headers.get('set-cookie').split(';')[0];
+    const r = await call('/api/auth/register', {
+      method: 'POST',
+      headers: {
+        Cookie: cookie,
+        'X-CSRF-Token': csrfToken,
+        Origin: 'http://localhost:5173',
+        Host: new URL(base).host,
+      },
+      body: '{}',
+    });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.code, 'VALIDATION_ERROR');
+  } finally {
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+    if (previousAppOrigin === undefined) delete process.env.APP_ORIGIN;
+    else process.env.APP_ORIGIN = previousAppOrigin;
+  }
+});
 test('same-origin requests honor the configured public origin behind a proxy', async () => {
   const previous = process.env.APP_ORIGIN;
   process.env.APP_ORIGIN = 'https://store.example, https://koshurproject.onrender.com';
@@ -152,6 +180,30 @@ test('same-origin requests honor the configured public origin behind a proxy', a
   } finally {
     if (previous === undefined) delete process.env.APP_ORIGIN;
     else process.env.APP_ORIGIN = previous;
+  }
+});
+test('API errors are logged with safe request details, not request bodies', async () => {
+  const previousAppOrigin = process.env.APP_ORIGIN;
+  const previousWarn = console.warn;
+  const logs = [];
+  process.env.APP_ORIGIN = 'http://localhost:5173';
+  console.warn = (...args) => logs.push(args.join(' '));
+  try {
+    const r = await call('/api/auth/register', {
+      method: 'POST',
+      headers: { Origin: 'https://attacker.example' },
+      body: JSON.stringify({ password: 'must-not-appear-in-logs' }),
+    });
+    assert.equal(r.status, 403);
+    assert.equal(logs.length, 1);
+    assert.match(logs[0], /CSRF_INVALID/);
+    assert.match(logs[0], /\/api\/auth\/register/);
+    assert.match(logs[0], /https:\/\/attacker\.example/);
+    assert.doesNotMatch(logs[0], /must-not-appear-in-logs/);
+  } finally {
+    console.warn = previousWarn;
+    if (previousAppOrigin === undefined) delete process.env.APP_ORIGIN;
+    else process.env.APP_ORIGIN = previousAppOrigin;
   }
 });
 test('unknown route outside the API returns a real 404', async () => {
