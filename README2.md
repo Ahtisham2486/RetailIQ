@@ -219,7 +219,7 @@ The root `render.yaml` already defines three Docker web services: React/Nginx fr
 
 ### Free-plan tradeoffs and troubleshooting
 
-- Free services may sleep after inactivity, causing the first request to be slow, and have limited CPU/RAM. This project has a Python/OpenCV ML service; video analysis and some model workloads may exceed free memory or time limits. If health checks fail, inspect that service's logs. Do not assume upgrading is free.
+- Free services may sleep after inactivity, causing the first request to be slow, and have limited CPU/RAM. Signup retries temporary API wake-up errors; if it still fails after about a minute, wait briefly and try again, then inspect the API service logs. This project has a Python/OpenCV ML service; video analysis and some model workloads may exceed free memory or time limits. Do not assume upgrading is free.
 - Uploaded videos and container-local files are temporary. Keep database records in Atlas and export/backup important demo data yourself.
 - If Render asks for a payment method or upgrade and your budget is strictly $0, stop; do not enter payment details. Provider eligibility and limits can change.
 - Never share `.env`, database URIs, internal keys, OAuth secrets, or logs containing secret values.

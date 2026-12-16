@@ -1,4 +1,8 @@
 let csrfToken = null;
+const csrfRetryDelays = [1000, 2000, 4000, 8000, 15000, 20000];
+const retryableCsrfStatuses = new Set([502, 503, 504]);
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const setCsrfToken = (token) => {
   csrfToken = token || null;
@@ -6,13 +10,32 @@ export const setCsrfToken = (token) => {
 };
 
 async function csrfChallenge() {
-  const response = await fetch('/api/auth/csrf', { credentials: 'same-origin' });
-  const json = await response.json().catch(() => null);
-  if (!response.ok || !json?.success || !json.data?.csrfToken) {
-    throw new Error(json?.message || 'Unable to establish a secure session');
+  for (let attempt = 0; attempt <= csrfRetryDelays.length; attempt += 1) {
+    let response;
+    try {
+      response = await fetch('/api/auth/csrf', { credentials: 'same-origin' });
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      if (attempt === csrfRetryDelays.length) {
+        throw new Error('The registration service is unavailable. Please wait a moment and try again.');
+      }
+      await wait(csrfRetryDelays[attempt]);
+      continue;
+    }
+
+    const json = await response.json().catch(() => null);
+    if (response.ok && json?.success && json.data?.csrfToken) {
+      csrfToken = json.data.csrfToken;
+      return csrfToken;
+    }
+    if (!retryableCsrfStatuses.has(response.status)) {
+      throw new Error(json?.message || 'Unable to establish a secure session. Please try again.');
+    }
+    if (attempt === csrfRetryDelays.length) {
+      throw new Error('The registration service is unavailable. Please wait a moment and try again.');
+    }
+    await wait(csrfRetryDelays[attempt]);
   }
-  csrfToken = json.data.csrfToken;
-  return csrfToken;
 }
 
 // Returns the whole JSON ({ success, data, page, total ...}).
