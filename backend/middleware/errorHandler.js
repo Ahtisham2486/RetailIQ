@@ -48,6 +48,14 @@ export const errorHandler = (err, req, res, next) => {
       error: err.message,
       stack: process.env.NODE_ENV !== 'production' ? err.stack : undefined,
     }));
+    if (process.env.ALERT_WEBHOOK_URL) {
+      fetch(process.env.ALERT_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: `RetailIQ ${statusCode} ${code} request=${req.requestId} ${req.method} ${req.path}` }),
+        signal: AbortSignal.timeout(2000),
+      }).catch(() => {});
+    }
   } else {
     console.warn(logLine);
   }
