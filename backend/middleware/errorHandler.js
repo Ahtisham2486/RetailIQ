@@ -31,6 +31,8 @@ export const errorHandler = (err, req, res, next) => {
   }
 
   const logEntry = {
+    requestId: req.requestId,
+    timestamp: new Date().toISOString(),
     statusCode,
     code,
     method: req.method,
@@ -41,7 +43,11 @@ export const errorHandler = (err, req, res, next) => {
   const logLine = `[api:error] ${JSON.stringify(logEntry)}`;
   if (statusCode >= 500) {
     console.error(logLine);
-    console.error(err);
+    console.error(JSON.stringify({
+      requestId: req.requestId,
+      error: err.message,
+      stack: process.env.NODE_ENV !== 'production' ? err.stack : undefined,
+    }));
   } else {
     console.warn(logLine);
   }

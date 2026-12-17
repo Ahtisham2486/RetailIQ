@@ -9,6 +9,8 @@ if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
 app.disable('x-powered-by');
 app.use((req, res, next) => {
+  req.requestId = req.get('x-request-id')?.slice(0, 128) || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  res.setHeader('X-Request-Id', req.requestId);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
