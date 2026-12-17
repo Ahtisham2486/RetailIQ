@@ -1,13 +1,41 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 
-const links = [['/', 'Dashboard'], ['/products', 'Products'], ['/sales', 'Sales import'],
-  ['/inventory', 'Inventory'], ['/purchasing', 'Purchasing'], ['/forecast', 'Forecast'], ['/assistant', 'Assistant'], ['/video', 'Video analytics']];
+const links = [
+  ['/', 'Dashboard', '01'], ['/products', 'Products', '02'], ['/sales', 'Sales import', '03'],
+  ['/inventory', 'Inventory', '04'], ['/purchasing', 'Purchasing', '05'], ['/forecast', 'Forecast', '06'],
+  ['/assistant', 'Assistant', '07'], ['/video', 'Video analytics', '08'],
+];
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const health = useApi('/health/details');
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState('');
+  const filteredCommands = useMemo(() => links.filter(([, label]) =>
+    label.toLowerCase().includes(commandQuery.trim().toLowerCase())
+  ), [commandQuery]);
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandOpen(true);
+      }
+      if (event.key === 'Escape') setCommandOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const openCommand = (to) => {
+    setCommandOpen(false);
+    setCommandQuery('');
+    navigate(to);
+  };
   const onLogout = async () => {
     try {
       await logout();
@@ -24,11 +52,16 @@ export default function Layout() {
           <span><strong>Retialiq</strong><small>STORE INTELLIGENCE</small></span>
         </Link>
         <nav aria-label="Main navigation">
-          {links.map(([to, label]) => (
-            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}>{label}</NavLink>
+          {links.map(([to, label, code]) => (
+            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}>
+              <small>{code}</small>{label}
+            </NavLink>
           ))}
         </nav>
         <div className="topbar-tools">
+          <button className="command-trigger" onClick={() => setCommandOpen(true)} aria-label="Open command menu">
+            <span>Jump</span><kbd>Ctrl K</kbd>
+          </button>
           <span
             className={`system-status ${health.error || health.data?.status === 'down' ? 'offline' : ''}`}
             title={health.error || `API ${health.data?.status || 'unknown'} · database ${health.data?.database || 'unknown'} · ML ${health.data?.ml?.status || 'unknown'}`}
@@ -43,6 +76,27 @@ export default function Layout() {
         </div>
       </header>
       <main className="page"><Outlet /></main>
+      {commandOpen && (
+        <div className="command-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setCommandOpen(false);
+        }}>
+          <section className="command-palette" role="dialog" aria-modal="true" aria-label="Workspace command menu">
+            <div className="command-search">
+              <span>⌘</span>
+              <input autoFocus value={commandQuery} onChange={(event) => setCommandQuery(event.target.value)} placeholder="Jump to a workspace…" />
+              <kbd>ESC</kbd>
+            </div>
+            <div className="command-results">
+              {filteredCommands.map(([to, label, code]) => (
+                <button key={to} onClick={() => openCommand(to)}>
+                  <small>{code}</small><span>{label}</span><b>↗</b>
+                </button>
+              ))}
+              {filteredCommands.length === 0 && <p>No workspace matches “{commandQuery}”.</p>}
+            </div>
+          </section>
+        </div>
+      )}
     </>
   );
 }

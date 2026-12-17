@@ -44,7 +44,7 @@ export default function Login() {
   return (
     <main className="auth-page">
       <section className="auth-story">
-        <Link className="auth-brand" to="/"><span className="brand-mark">R</span><span>RETAIL<span>IQ</span></span></Link>
+        <Link className="auth-brand" to="/"><span className="brand-mark">R</span><span>RETIAL<span>IQ</span></span></Link>
         <div className="auth-story-content">
           <span className="eyebrow">RETAIL OPERATIONS / INTELLIGENCE PLATFORM</span>
           <h1>See the signal.<br />Move with confidence.</h1>

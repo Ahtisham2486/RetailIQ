@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useState } from 'react';
 import {
   Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -32,13 +33,38 @@ function Metric({ label, value, detail }) {
 }
 
 export default function Dashboard() {
-  const { data, error, loading } = useApi('/dashboard');
+  const { data, error, loading, reload } = useApi('/dashboard');
   const { user } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
+  const [dense, setDense] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState(new Date());
+
+  const refreshDashboard = async () => {
+    setRefreshing(true);
+    await reload();
+    setLastUpdated(new Date());
+    setRefreshing(false);
+  };
 
   return (
     <State loading={loading} error={error}>
       {data && (
-        <div className="dashboard">
+        <div className={`dashboard ${dense ? 'dense-mode' : ''}`}>
+          <div className="operations-toolbar">
+            <div>
+              <span className="eyebrow">OPERATIONS CONTROL / LIVE</span>
+              <strong>Network snapshot</strong>
+            </div>
+            <div className="operations-toolbar-actions">
+              <span>Updated {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+              <button type="button" className={dense ? 'active' : ''} onClick={() => setDense((value) => !value)}>
+                {dense ? 'Comfort view' : 'Dense view'}
+              </button>
+              <button type="button" onClick={refreshDashboard} disabled={refreshing}>
+                {refreshing ? 'Syncing…' : 'Refresh data'}
+              </button>
+            </div>
+          </div>
           <section className="dashboard-hero">
             <div>
               <span className="eyebrow">YOUR STORE AT A GLANCE</span>
