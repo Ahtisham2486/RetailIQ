@@ -17,11 +17,19 @@ export async function requestForecast(payload) {
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
-    if (!res.ok) throw new AppError('The forecast service returned an error', 502, 'ML_SERVICE_ERROR');
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      const safeDetail = detail.slice(0, 240).replace(/\s+/g, ' ').trim();
+      throw new AppError(
+        `Forecast service returned ${res.status}${safeDetail ? `: ${safeDetail}` : ''}`,
+        502,
+        'ML_SERVICE_ERROR'
+      );
+    }
     return await res.json();
   } catch (err) {
     if (err instanceof AppError) throw err;
-    throw new AppError('Forecast service is not reachable. Start the Python ml-service.', 503, 'ML_SERVICE_UNAVAILABLE');
+    throw new AppError('Forecast service is not reachable. Confirm the ML service is running and its internal key matches.', 503, 'ML_SERVICE_UNAVAILABLE');
   } finally {
     clearTimeout(timer);
   }

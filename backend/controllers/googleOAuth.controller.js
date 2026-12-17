@@ -5,12 +5,12 @@ import { createAuthSession } from './auth.controller.js';
 
 const STATE_COOKIE = 'googleOAuthState';
 const STATE_PATH = '/api/auth/google';
-const stateCookieOptions = {
+const stateCookieOptions = (res) => ({
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
+  secure: process.env.NODE_ENV === 'production' && Boolean(res.req.secure),
   sameSite: 'lax',
   path: STATE_PATH,
-};
+});
 
 const googleConfig = () => ({
   clientId: process.env.GOOGLE_CLIENT_ID,
@@ -33,7 +33,7 @@ export const startGoogleOAuth = (_req, res) => {
   }
 
   const state = randomBytes(32).toString('hex');
-  res.cookie(STATE_COOKIE, state, { ...stateCookieOptions, maxAge: 10 * 60 * 1000 });
+  res.cookie(STATE_COOKIE, state, { ...stateCookieOptions(res), maxAge: 10 * 60 * 1000 });
   const authorization = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   authorization.search = new URLSearchParams({
     client_id: clientId,
@@ -46,7 +46,7 @@ export const startGoogleOAuth = (_req, res) => {
   res.redirect(302, authorization.toString());
 };
 
-const clearStateCookie = (res) => res.clearCookie(STATE_COOKIE, stateCookieOptions);
+const clearStateCookie = (res) => res.clearCookie(STATE_COOKIE, stateCookieOptions(res));
 const loginRedirect = (res, result) => res.redirect(303, `/login?oauth=${result}`);
 
 const stateMatches = (expected, actual) => {

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: koshur-retailiq-api
+    name: retialiq-api
     runtime: docker
     plan: free
     region: singapore
@@ -17,12 +17,12 @@ services:
       - key: INTERNAL_API_KEY
         sync: false
       - key: ML_SERVICE_URL
-        value: https://koshur-retailiq-ml.onrender.com
+        value: https://retialiq-ml.onrender.com
       - key: APP_ORIGIN
-        value: https://koshur-retailiq-web.onrender.com,https://koshurproject.onrender.com
+        value: https://retialiq.onrender.com
 
   - type: web
-    name: koshur-retailiq-ml
+    name: retialiq-ml
     runtime: docker
     plan: free
     region: singapore
@@ -34,7 +34,7 @@ services:
         sync: false
 
   - type: web
-    name: koshur-retailiq-web
+    name: retialiq
     runtime: docker
     plan: free
     region: singapore
@@ -43,6 +43,6 @@ services:
     healthCheckPath: /healthz
     envVars:
       - key: BACKEND_URL
-        value: https://koshur-retailiq-api.onrender.com
+        value: https://retialiq-api.onrender.com
       - key: BACKEND_HOST
-        value: koshur-retailiq-api.onrender.com
+        value: retialiq-api.onrender.com

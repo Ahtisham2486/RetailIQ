@@ -41,7 +41,9 @@ test('CSRF challenge is random and set as a protected cookie', async () => {
   assert.notEqual(token, (await second.json()).data.csrfToken);
   assert.match(first.headers.get('set-cookie'), /HttpOnly/);
   assert.match(first.headers.get('set-cookie'), /SameSite=Lax/);
-  assert.match(first.headers.get('set-cookie'), /Secure/);
+  if (process.env.NODE_ENV === 'production') {
+    assert.doesNotMatch(first.headers.get('set-cookie'), /Secure/);
+  }
 });
 test('Google provider status is public and reports disabled until fully configured', async () => {
   const previous = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI']

@@ -21,7 +21,7 @@ export default function Layout() {
       <header className="topbar">
         <Link className="app-brand" to="/">
           <span className="brand-mark">R</span>
-          <span><strong>RetailIQ</strong><small>STORE INTELLIGENCE</small></span>
+          <span><strong>Retialiq</strong><small>STORE INTELLIGENCE</small></span>
         </Link>
         <nav aria-label="Main navigation">
           {links.map(([to, label]) => (

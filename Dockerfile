@@ -10,8 +10,8 @@ RUN npm run build
 FROM nginx:alpine-slim
 RUN apk upgrade --no-cache
 ENV PORT=80 \
-    BACKEND_URL=https://koshur-retailiq-api.onrender.com \
-    BACKEND_HOST=koshur-retailiq-api.onrender.com \
+    BACKEND_URL=https://retialiq-api.onrender.com \
+    BACKEND_HOST=retialiq-api.onrender.com \
     NGINX_ENVSUBST_FILTER="^(PORT|BACKEND_URL|BACKEND_HOST)$"
 COPY frontend/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html

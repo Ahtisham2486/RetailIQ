@@ -6,20 +6,21 @@ import { AppError } from '../utils/AppError.js';
 
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
 const publicUser = (u) => ({ id: u._id, name: u.name, email: u.email, role: u.role });
-const cookieOptions = {
+const cookieOptions = (res) => ({
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
+  secure: process.env.NODE_ENV === 'production' && Boolean(res.req.secure),
   sameSite: 'lax',
   path: '/api',
-};
+});
 
 export const createAuthSession = (user, res) => {
   const csrfToken = randomBytes(32).toString('hex');
   const token = jwt.sign({ id: user._id, csrf: csrfToken }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || '1h',
   });
-  res.cookie('accessToken', token, cookieOptions);
-  res.cookie('csrfToken', csrfToken, cookieOptions);
+  const options = cookieOptions(res);
+  res.cookie('accessToken', token, options);
+  res.cookie('csrfToken', csrfToken, options);
   return csrfToken;
 };
 
@@ -50,18 +51,19 @@ export const login = async (req, res) => {
 };
 
 export const me = async (req, res) => {
-  res.cookie('csrfToken', req.authCsrf, cookieOptions);
+  res.cookie('csrfToken', req.authCsrf, cookieOptions(res));
   res.json({ success: true, data: { ...publicUser(req.user), csrfToken: req.authCsrf } });
 };
 
 export const csrf = (req, res) => {
   const csrfToken = randomBytes(32).toString('hex');
-  res.cookie('csrfToken', csrfToken, { ...cookieOptions, maxAge: 24 * 60 * 60 * 1000 });
+  res.cookie('csrfToken', csrfToken, { ...cookieOptions(res), maxAge: 24 * 60 * 60 * 1000 });
   res.json({ success: true, data: { csrfToken } });
 };
 
 export const logout = (req, res) => {
-  res.clearCookie('accessToken', cookieOptions);
-  res.clearCookie('csrfToken', cookieOptions);
+  const options = cookieOptions(res);
+  res.clearCookie('accessToken', options);
+  res.clearCookie('csrfToken', options);
   res.json({ success: true, data: { message: 'Logged out' } });
 };
