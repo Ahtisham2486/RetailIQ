@@ -19,7 +19,7 @@ services:
       - key: ML_SERVICE_URL
         value: https://retialiq-ml.onrender.com
       - key: APP_ORIGIN
-        value: https://retialiq.onrender.com
+        value: https://retialiq.onrender.com,https://retail-iq-ofbb.onrender.com,https://koshur-retailiq-web.onrender.com
 
   - type: web
     name: retialiq-ml
