@@ -1,118 +1,77 @@
-# Engineering Audit and Improvement Record
+# RetailIQ Engineering Audit
+
+**Audit date:** 2026-12-17  
+**Production change:** `c51333f` — Require internal key for forecast requests
 
 ## Executive assessment
 
-RetailIQ is a substantial full-stack prototype with working owner-scoped CRUD, analytics, forecasting, purchasing, assistant, and video surfaces. The repository has meaningful test coverage for auth, CSV, analytics rules, and unauthenticated route protection. The highest-priority remaining production concerns are operational: secret rotation, canonical deployment topology, comprehensive release automation, and telemetry.
+RetailIQ is a working full-stack application with a React/Vite frontend, an Express/Mongoose API, MongoDB persistence, and a FastAPI forecasting/video service. The application has owner-scoped records, cookie-based authentication with CSRF checks, health endpoints, and CI coverage for backend tests, ML tests, frontend builds, Docker builds, secret-pattern scanning, and optional live browser checks.
 
-## Architecture observed
+The most significant issue found in this pass was a fail-open authentication rule on the public ML forecast endpoint: if `INTERNAL_API_KEY` was missing, forecast calls were accepted. Forecast now fails closed and uses constant-time key comparison. The fix was deployed and verified on Render.
 
-- React/Vite SPA served by Nginx.
-- Express API with Mongoose/MongoDB.
-- FastAPI ML/video service.
-- Docker Compose for local deployment.
-- Render for hosted frontend/API/ML.
-- MongoDB Atlas for hosted persistence.
-- Cookie/JWT authentication plus CSRF and origin checks.
+## Prioritized findings and actions
 
-## Critical/serious findings
+### P1 — Forecast endpoint accepted unauthenticated requests when configuration was missing
 
-### 1. CSRF challenge was not bound to an authenticated JWT session
+**Impact:** A publicly reachable ML service exposed forecast computation to arbitrary callers whenever the internal key was absent. This differed from the video endpoints, which already failed closed.
 
-Impact: an authenticated challenge could be replaced with an unrelated CSRF challenge, weakening session binding even though cookie/header equality was checked.
+**Resolution:** The forecast handler now rejects calls when the configured key or request key is missing, and compares the two with `hmac.compare_digest`. Tests cover the unset-key, wrong-key, and valid-key cases. Deployed and verified against the public service.
 
-Implemented:
+### P2 — Production service configuration and access
 
-- Protected state-changing requests now require the CSRF cookie/header pair to match `req.authCsrf` from the access-token payload.
-- `/api/auth/csrf` reuses the access-token CSRF claim when an access cookie is valid.
-- Public pre-login challenges remain random and usable for login/register.
-- Added a smoke test for mismatched authenticated challenges.
+The Render topology is configured for a frontend, API, and ML service. Live checks confirmed all three respond successfully; API detail health reported MongoDB and ML connected. A protected API route returned 401 without a session. Credentialed login, writes, and authenticated workflows were not exercised because no demo account credentials were available in this environment.
 
-### 2. Production secrets must be treated as compromised if exposed outside secret storage
+### P2 — Distributed limits and operational telemetry
 
-Impact: credentials in terminal transcripts, screenshots, local `.env`, or chat can be reused.
+Rate limits use in-memory maps, so limits reset on restart and are not shared across replicas. This is adequate for a single instance but should move to shared storage before horizontal scaling. Request IDs and structured error records exist; a production alert webhook is optional. Centralized metrics, log retention, and alert delivery were not verified.
 
-Repository finding:
+### P3 — Video workload controls
 
-- `.env` and `backend/.env` are ignored and not tracked.
-- Only `.env.example` files are tracked.
+Video upload size and concurrency are bounded, and live streams can use an RTSP host allowlist. Validate the allowlist and resource limits against the actual camera fleet before broad public use. No production video stream or upload was exercised during this audit.
 
-Operational requirement:
+### P3 — Automated browser coverage
 
-- Rotate any credentials previously copied into logs, chat, screenshots, or terminal output.
-- Configure real values only through Render secret/environment settings and local ignored `.env` files.
+The Playwright suite checks public login/register routes and protected-route behavior. Live demo login/logout checks are skipped unless `E2E_BASE_URL` and `E2E_DEMO_PASSWORD` are configured. Configure a dedicated disposable demo account in CI to run those checks regularly.
 
-### 3. Duplicate/legacy Render services increase configuration drift
+## Architecture and controls observed
 
-Impact: environment variables, deploys, and public URLs can point to stale services.
+- React 19/Vite SPA served by Nginx; `/api` is proxied to Express.
+- Express 5 API with Mongoose models and MongoDB; persisted records are broadly owner-scoped with query-oriented indexes.
+- FastAPI ML service for forecasting and video analysis; internal-key checks protect non-health endpoints.
+- HttpOnly access cookie, CSRF cookie/header matching, origin checks, auth rate limiting, and protected API routes.
+- Docker Compose local deployment and Render service configuration.
+- Single-store owner tenancy is intentional. Multi-store/team support remains a planned schema and authorization migration (see `TENANCY_DECISION.md`).
 
-Recommendation:
+## Verification performed
 
-- designate one canonical frontend, API, and ML service;
-- remove or suspend legacy duplicates after traffic/config migration;
-- document one public URL for each role.
+- Backend `npm test`: 41 passed, 1 skipped, 0 failed.
+- ML `pytest -q tests`: 14 passed; one Starlette/httpx deprecation warning.
+- Frontend `npm run build`: passed.
+- Playwright `npm run test:e2e`: 2 passed, 2 skipped (live demo credentials not configured).
+- Production frontend: HTTP 200.
+- Production API health: HTTP 200; database connected.
+- Production API detailed health: HTTP 200; database and ML connected.
+- Protected production API route without a session: HTTP 401.
+- Production ML `/health`: HTTP 200.
+- Production ML `/forecast` without the internal key after deployment: HTTP 401.
 
-## Additional findings
+## Remaining work
 
-- MongoDB models contain owner/tenant indexes and several query-specific indexes.
-- Owner scoping is used broadly in application queries.
-- Public/private route separation is explicit.
-- Password hashes use bcrypt 12 rounds.
-- Duplicate MongoDB values are generally converted to friendly conflicts.
-- The ML service should remain internal and key-protected.
-- Video upload/live endpoints need stronger operational/resource controls for public use.
-- No automatic UI E2E suite or CI workflow was found in the repository.
-- Local and hosted deployment documentation exists but should be kept synchronized with canonical services.
+1. Configure dedicated demo credentials to exercise authenticated browser workflows in CI.
+2. Add shared rate-limit storage before running multiple API replicas.
+3. Add centralized metrics, alert delivery checks, and a documented incident response path.
+4. Exercise authenticated CRUD, imports, purchase receiving, and video flows in a staging environment with disposable data.
+5. Validate backup restoration and MongoDB recovery procedures.
 
-## Implemented in this audit pass
-
-- Authenticated CSRF challenge binding to JWT session claim.
-- Authenticated CSRF mismatch test.
-- Verified frontend build.
-- Verified backend test suite.
-
-## Verification
-
-- Backend smoke suite: passed with the new CSRF binding test.
-- Backend full suite: passed 39, failed 0, skipped 1 at the time of the audit pass.
-- Frontend production build: passed.
-- Environment files: real `.env` files are ignored and examples/templates are tracked.
-
-## Scores (current, evidence-based)
+## Scores
 
 | Area | Score |
 |---|---:|
 | Code quality | 8/10 |
-| Backend architecture | 8/10 |
-| Frontend architecture | 8/10 |
+| Architecture | 8/10 |
 | Security | 8/10 |
 | Performance | 7/10 |
-| Database design | 8/10 |
 | Scalability | 7/10 |
-| Production readiness | 7/10 |
+| Production readiness | 8/10 |
 
-These scores are evidence-based, not a claim that every section is 9/10. Reaching 9/10 in
-every section requires GitHub Actions runs to be green, authenticated UI E2E coverage,
-Redis-backed distributed controls, canonical single-service Render topology, production
-telemetry/alerting, and tested disaster recovery; those items are not yet fully verified.
-
-## Essential remaining work
-
-1. Rotate exposed credentials and remove sensitive data from transcripts/screenshots.
-2. Canonicalize Render services and add deploy CI.
-3. Add Playwright or equivalent authenticated UI E2E tests.
-4. Add CI for backend tests, ML tests, frontend build, secret scanning, and Docker builds.
-5. Add request IDs and structured production logging/alerting.
-6. Add API OpenAPI documentation and schema contract tests.
-7. Strengthen video upload/RTSP controls and resource limits.
-8. Reconcile README/Render names and environment variables.
-9. Consider an account/team/session model if multi-store roles are required.
-
-## Optional high-value features
-
-- exportable operational reports;
-- stock exception digest;
-- purchase-order receiving mobile workflow;
-- forecast confidence/last-evaluation status;
-- data freshness indicators;
-- alert subscriptions;
-- audit log for inventory, imports, and purchasing.
+Scores reflect the implemented controls and checks above. Shared rate limits, comprehensive authenticated end-to-end coverage, production telemetry, and a tested recovery exercise are still needed for a stronger scalability and readiness assessment.
