@@ -1,0 +1,26 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "RetailIQ API", "version": "1.0.0" },
+  "servers": [{ "url": "/api" }],
+  "paths": {
+    "/health": { "get": { "responses": { "200": { "description": "Healthy" } } } },
+    "/health/details": { "get": { "responses": { "200": { "description": "Dependency health" } } } },
+    "/auth/csrf": { "get": { "responses": { "200": { "description": "CSRF challenge" } } } },
+    "/auth/register": { "post": { "responses": { "201": { "description": "Registered" } } } },
+    "/auth/login": { "post": { "responses": { "200": { "description": "Authenticated" } } } },
+    "/auth/me": { "get": { "responses": { "200": { "description": "Current user" } } } },
+    "/auth/logout": { "post": { "responses": { "200": { "description": "Logged out" } } } },
+    "/dashboard": { "get": { "responses": { "200": { "description": "Dashboard data" } } } },
+    "/products": {
+      "get": { "responses": { "200": { "description": "Products" } } },
+      "post": { "responses": { "201": { "description": "Created" } } }
+    },
+    "/sales/import/preview": { "post": { "responses": { "200": { "description": "Preview" } } } },
+    "/sales/import": { "post": { "responses": { "201": { "description": "Imported" } } } },
+    "/inventory/risks": { "get": { "responses": { "200": { "description": "Risks" } } } },
+    "/suppliers": { "get": { "responses": { "200": { "description": "Suppliers" } } }, "post": { "responses": { "201": { "description": "Created" } } } },
+    "/purchase-orders": { "get": { "responses": { "200": { "description": "Orders" } } }, "post": { "responses": { "201": { "description": "Created" } } } },
+    "/forecasts/generate": { "post": { "responses": { "201": { "description": "Generated" } } } },
+    "/assistant/chat": { "post": { "responses": { "200": { "description": "Assistant answer" } } } }
+  }
+}

@@ -187,3 +187,19 @@ Prioritized improvements:
 - Use HTTPS cookies and exact allowed origins in production.
 - Free Render instances may sleep; first requests can be delayed.
 - Video/RTSP workloads may exceed free-instance limits.
+
+## 10. Canonical deployment topology
+
+The canonical hosted topology for future work is:
+
+- frontend: `retialiq`
+- API: `retialiq-api`
+- ML: `retialiq-ml`
+
+Legacy `koshur-retailiq-*` services are not the canonical target and should only remain until
+traffic, custom domains, environment variables, and rollback needs are migrated and explicitly
+verified. Removing legacy services is an account-side Render operation and should be performed
+after the canonical services have been proven healthy.
+
+Credential rotation and secret replacement must be performed in the owner Render/MongoDB/OAuth
+accounts. The repository cannot rotate or prove provider credentials.

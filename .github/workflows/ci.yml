@@ -50,3 +50,38 @@ jobs:
           cache-dependency-path: ml-service/requirements.txt
       - run: pip install -r requirements.txt pytest
       - run: pytest -q tests
+
+  docker-and-secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan tracked files for common secret formats
+        shell: bash
+        run: |
+          set -e
+          ! git grep -I -n -E '(AIza[0-9A-Za-z_-]{20,}|GOCSPX-[0-9A-Za-z_-]+|mongodb\+srv://[^[:space:]]+:[^[:space:]]+@)' -- ':!*.example'
+      - name: Build backend image
+        run: docker build -t retailiq-backend ./backend
+      - name: Build frontend image
+        run: docker build -t retailiq-frontend ./frontend
+      - name: Build ML image
+        run: docker build -t retailiq-ml ./ml-service
+
+  frontend-e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          E2E_BASE_URL: ${{ vars.E2E_BASE_URL }}
+          E2E_DEMO_PASSWORD: ${{ secrets.E2E_DEMO_PASSWORD }}

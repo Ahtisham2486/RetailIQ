@@ -17,6 +17,8 @@ from app.video_analytics import (
 VIDEO_ANALYSIS_SLOT = BoundedSemaphore(1)
 
 app = FastAPI(title="RetailIQ ML service")
+MAX_VIDEO_BYTES = 100 * 1024 * 1024
+ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi"}
 
 
 class Point(BaseModel):
@@ -68,9 +70,9 @@ def analyze_uploaded_video(
 ):
     verify_video_key(x_internal_key)
     extension = Path(video.filename or "").suffix.lower()
-    if extension not in {".mp4", ".mov", ".avi"}:
+    if extension not in ALLOWED_VIDEO_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Upload an MP4, MOV, or AVI video.")
-    if video.size is not None and video.size > 100 * 1024 * 1024:
+    if video.size is not None and video.size > MAX_VIDEO_BYTES:
         raise HTTPException(status_code=413, detail="Video exceeds the 100 MB upload limit.")
 
     temp_path = None
@@ -82,7 +84,7 @@ def analyze_uploaded_video(
             total_bytes = 0
             while chunk := video.file.read(1024 * 1024):
                 total_bytes += len(chunk)
-                if total_bytes > 100 * 1024 * 1024:
+                if total_bytes > MAX_VIDEO_BYTES:
                     raise HTTPException(status_code=413, detail="Video exceeds the 100 MB upload limit.")
                 temp.write(chunk)
         try:
