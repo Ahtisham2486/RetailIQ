@@ -28,6 +28,9 @@ export const requireCsrf = (req, res, next) => {
   if (!cookie || typeof header !== 'string' || cookie !== header) {
     throw new AppError('Your session security token is missing or expired. Please try again.', 403, 'CSRF_INVALID');
   }
+  if (req.authCsrf && cookie !== req.authCsrf) {
+    throw new AppError('Your session security token is missing or expired. Please try again.', 403, 'CSRF_INVALID');
+  }
   next();
 };
 

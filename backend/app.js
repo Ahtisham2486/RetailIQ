@@ -7,6 +7,18 @@ const app = express();
 
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+  }
+  next();
+});
+
 // CSV imports are bigger than normal requests, so this parser comes first and has a higher limit.
 // body-parser skips a request that is already parsed, so the 100kb parser below ignores these.
 app.use('/api/sales/import', express.json({ limit: '6mb' }));

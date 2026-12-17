@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 process.env.JWT_SECRET = 'test-secret';
 process.env.NODE_ENV = 'production';
 const { default: app } = await import('../app.js');
+const { requireCsrf } = await import('../middleware/auth.js');
 
 let server, base;
 before(() => new Promise((resolve) => {
@@ -44,6 +45,18 @@ test('CSRF challenge is random and set as a protected cookie', async () => {
   if (process.env.NODE_ENV === 'production') {
     assert.doesNotMatch(first.headers.get('set-cookie'), /Secure/);
   }
+});
+test('authenticated CSRF cannot be replaced with an unrelated challenge', () => {
+  const req = {
+    method: 'POST',
+    authCsrf: 'session-csrf',
+    headers: { cookie: 'csrfToken=unrelated-csrf', 'x-csrf-token': 'unrelated-csrf' },
+    get: () => null,
+  };
+  assert.throws(
+    () => requireCsrf(req, {}, () => {}),
+    (error) => error.code === 'CSRF_INVALID'
+  );
 });
 test('Google provider status is public and reports disabled until fully configured', async () => {
   const previous = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI']

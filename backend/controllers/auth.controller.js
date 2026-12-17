@@ -6,6 +6,10 @@ import { AppError } from '../utils/AppError.js';
 
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
 const publicUser = (u) => ({ id: u._id, name: u.name, email: u.email, role: u.role });
+const cookieValue = (header, name) => header?.split(';')
+  .map((part) => part.trim())
+  .find((part) => part.startsWith(`${name}=`))
+  ?.slice(name.length + 1);
 const cookieOptions = (res) => ({
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production' && Boolean(res.req.secure),
@@ -56,7 +60,16 @@ export const me = async (req, res) => {
 };
 
 export const csrf = (req, res) => {
-  const csrfToken = randomBytes(32).toString('hex');
+  let csrfToken = randomBytes(32).toString('hex');
+  const accessToken = cookieValue(req.headers.cookie, 'accessToken');
+  if (accessToken) {
+    try {
+      const payload = jwt.verify(accessToken, process.env.JWT_SECRET);
+      if (typeof payload.csrf === 'string') csrfToken = payload.csrf;
+    } catch {
+      // Public unauthenticated challenges remain valid for login/register.
+    }
+  }
   res.cookie('csrfToken', csrfToken, { ...cookieOptions(res), maxAge: 24 * 60 * 60 * 1000 });
   res.json({ success: true, data: { csrfToken } });
 };
