@@ -52,5 +52,10 @@ export const errorHandler = (err, req, res, next) => {
     console.warn(logLine);
   }
 
-  res.status(statusCode).json({ success: false, message, code });
+  res.status(statusCode).json({
+    success: false,
+    message,
+    code,
+    requestId: req.requestId,
+  });
 };
