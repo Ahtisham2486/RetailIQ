@@ -81,14 +81,19 @@ Recommendation:
 
 | Area | Score |
 |---|---:|
-| Code quality | 7/10 |
-| Backend architecture | 7/10 |
-| Frontend architecture | 7/10 |
-| Security | 7/10 |
+| Code quality | 8/10 |
+| Backend architecture | 8/10 |
+| Frontend architecture | 8/10 |
+| Security | 8/10 |
 | Performance | 7/10 |
-| Database design | 7/10 |
-| Scalability | 6/10 |
-| Production readiness | 6/10 |
+| Database design | 8/10 |
+| Scalability | 7/10 |
+| Production readiness | 7/10 |
+
+These scores are evidence-based, not a claim that every section is 9/10. Reaching 9/10 in
+every section requires GitHub Actions runs to be green, authenticated UI E2E coverage,
+Redis-backed distributed controls, canonical single-service Render topology, production
+telemetry/alerting, and tested disaster recovery; those items are not yet fully verified.
 
 ## Essential remaining work
 
