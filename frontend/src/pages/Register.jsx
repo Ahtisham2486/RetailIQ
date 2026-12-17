@@ -9,6 +9,7 @@ export default function Register() {
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   if (user) return <Navigate to="/" replace />;
 
@@ -62,7 +63,12 @@ export default function Register() {
               <input name="email" type="email" autoComplete="email" value={form.email} onChange={onChange} required />
             </label>
             <label>Password <span className="input-hint">8+ characters</span>
-              <input name="password" type="password" autoComplete="new-password" minLength={8} value={form.password} onChange={onChange} required />
+              <span className="password-field">
+                <input name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={form.password} onChange={onChange} required />
+                <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </span>
             </label>
             {error && <p className="error" role="alert">{error}</p>}
             <button className="auth-submit" disabled={busy}>{busy ? 'Creating workspace…' : 'Create my account'}<span aria-hidden="true">→</span></button>

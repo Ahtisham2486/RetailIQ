@@ -16,6 +16,7 @@ export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     const oauthResult = searchParams.get('oauth');
@@ -66,12 +67,25 @@ export default function Login() {
           </div>
           <GoogleSignInButton />
           <div className="auth-divider"><span>OR CONTINUE WITH EMAIL</span></div>
+          <button
+            type="button"
+            className="demo-access"
+            onClick={() => setForm({ email: 'demo@retailiq.local', password: 'RetailIQ-Demo-2026!' })}
+          >
+            <span>Explore with demo data</span>
+            <small>demo@retailiq.local</small>
+          </button>
           <form onSubmit={onSubmit}>
             <label>Email address
               <input name="email" type="email" autoComplete="username" value={form.email} onChange={onChange} required />
             </label>
             <label>Password
-              <input name="password" type="password" autoComplete="current-password" value={form.password} onChange={onChange} required />
+              <span className="password-field">
+                <input name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={form.password} onChange={onChange} required />
+                <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </span>
             </label>
             {error && <p className="error" role="alert">{error}</p>}
             <button className="auth-submit" disabled={busy}>{busy ? 'Verifying access…' : 'Sign in to RetailIQ'}<span aria-hidden="true">→</span></button>
