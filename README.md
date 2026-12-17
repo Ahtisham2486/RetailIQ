@@ -19,14 +19,14 @@ This section is for teammates who are new to Git or this project. The easiest lo
 Open PowerShell in a folder where you keep projects:
 
 ```powershell
-git clone https://github.com/Ahtisham2486/koshurProject.git
-Set-Location .\koshurProject
+git clone https://github.com/Ahtisham2486/RetailIQ.git
+Set-Location .\RetailIQ
 git switch main
 git pull --ff-only origin main
 code .
 ```
 
-If `code .` is not recognized, open Visual Studio Code and choose **File → Open Folder**, then select the cloned `koshurProject` folder. Before starting work, `git status --short` should show no unexpected changes.
+If `code .` is not recognized, open Visual Studio Code and choose **File → Open Folder**, then select the cloned `RetailIQ` folder. Before starting work, `git status --short` should show no unexpected changes.
 
 ### 3. Make a private local environment file
 

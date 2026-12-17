@@ -7,7 +7,7 @@ const links = [['/', 'Dashboard'], ['/products', 'Products'], ['/sales', 'Sales 
 
 export default function Layout() {
   const { user, logout } = useAuth();
-  const health = useApi('/health');
+  const health = useApi('/health/details');
   const onLogout = async () => {
     try {
       await logout();
@@ -29,8 +29,11 @@ export default function Layout() {
           ))}
         </nav>
         <div className="topbar-tools">
-          <span className={`system-status ${health.error ? 'offline' : ''}`} title={health.error || 'Backend health check'}>
-            <i /> {health.loading ? 'CHECKING' : health.error ? 'API OFFLINE' : 'API READY'}
+          <span
+            className={`system-status ${health.error || health.data?.status === 'down' ? 'offline' : ''}`}
+            title={health.error || `API ${health.data?.status || 'unknown'} · database ${health.data?.database || 'unknown'} · ML ${health.data?.ml?.status || 'unknown'}`}
+          >
+            <i /> {health.loading ? 'CHECKING' : health.error ? 'API OFFLINE' : health.data?.status === 'ok' ? 'ALL SERVICES READY' : 'DEGRADED'}
           </span>
           <span className="user-chip">
             <span className="user-avatar">{user?.name?.charAt(0)?.toUpperCase() || 'R'}</span>
