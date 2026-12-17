@@ -57,7 +57,7 @@ def health():
 @app.post("/forecast")
 def forecast(req: ForecastRequest, x_internal_key: str | None = Header(default=None)):
     expected = os.environ.get("INTERNAL_API_KEY")
-    if expected and x_internal_key != expected:   # only our Node backend may call this
+    if not expected or not x_internal_key or not compare_digest(expected, x_internal_key):
         raise HTTPException(status_code=401, detail="Invalid internal key")
     results = [forecast_product(p.model_dump(), req.horizon, req.as_of) for p in req.products]
     return {"as_of": req.as_of, "horizon": req.horizon, "results": results}

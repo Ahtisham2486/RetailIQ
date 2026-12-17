@@ -64,7 +64,7 @@ def test_api_forecast_and_internal_key(monkeypatch):
     body = {"horizon": 5, "as_of": as_of, "products": [{"id": "p1", "name": "Rice", "history": history}]}
     client = TestClient(app)
     monkeypatch.delenv("INTERNAL_API_KEY", raising=False)
-    assert client.post("/forecast", json=body).status_code == 200
+    assert client.post("/forecast", json=body).status_code == 401
     monkeypatch.setenv("INTERNAL_API_KEY", "secret")
     assert client.post("/forecast", json=body).status_code == 401
     assert client.post("/forecast", json=body, headers={"x-internal-key": "secret"}).status_code == 200
