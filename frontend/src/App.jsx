@@ -12,6 +12,9 @@ const Forecast = lazy(() => import('./pages/Forecast.jsx'));
 const Assistant = lazy(() => import('./pages/Assistant.jsx'));
 const VideoAnalytics = lazy(() => import('./pages/VideoAnalytics.jsx'));
 const Operations = lazy(() => import('./pages/Operations.jsx'));
+const Pos = lazy(() => import('./pages/Pos.jsx'));
+const Invoices = lazy(() => import('./pages/Invoices.jsx'));
+const InvoiceDetail = lazy(() => import('./pages/InvoiceDetail.jsx'));
 
 export default function App() {
   return (
@@ -23,6 +26,9 @@ export default function App() {
           <Route element={<Layout />}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/products" element={<Products />} />
+            <Route path="/pos" element={<Pos />} />
+            <Route path="/invoices" element={<Invoices />} />
+            <Route path="/invoices/:id" element={<InvoiceDetail />} />
             <Route path="/sales" element={<Sales />} />
             <Route path="/inventory" element={<Inventory />} />
             <Route path="/purchasing" element={<Operations />} />

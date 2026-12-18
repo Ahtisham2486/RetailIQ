@@ -165,6 +165,11 @@ export const listSales = async (req, res) => {
   }
   if (req.query.productId) filter.product = req.query.productId;
   if (req.query.paymentMethod) filter.paymentMethod = asString(req.query.paymentMethod);
+  const status = asString(req.query.status);
+  if (status) {
+    if (!['completed', 'voided'].includes(status)) throw new AppError('Sale status filter is invalid.', 400, 'VALIDATION_ERROR');
+    filter.status = status;
+  }
   if (req.query.from || req.query.to) filter.date = { ...(req.query.from ? { $gte: new Date(req.query.from) } : {}), ...(req.query.to ? { $lte: new Date(`${req.query.to}T23:59:59.999Z`) } : {}) };
   const [data, total] = await Promise.all([
     Sale.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(limit).lean(),

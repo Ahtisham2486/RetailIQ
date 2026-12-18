@@ -4,9 +4,10 @@ import { useAuth } from '../AuthContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 
 const links = [
-  ['/', 'Dashboard', '01'], ['/products', 'Products', '02'], ['/sales', 'Sales', '03'],
-  ['/inventory', 'Inventory', '04'], ['/purchasing', 'Purchasing', '05'], ['/forecast', 'Forecast', '06'],
-  ['/assistant', 'Assistant', '07'], ['/video', 'Video analytics', '08'],
+  ['/', 'Dashboard', '01'], ['/products', 'Products', '02'], ['/pos', 'POS', '03'],
+  ['/invoices', 'Invoices', '04'], ['/sales', 'Sales', '05'], ['/inventory', 'Inventory', '06'],
+  ['/purchasing', 'Purchasing', '07'], ['/forecast', 'Forecast', '08'],
+  ['/assistant', 'Assistant', '09'], ['/video', 'Video analytics', '10'],
 ];
 
 export default function Layout() {

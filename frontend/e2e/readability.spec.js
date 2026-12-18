@@ -6,6 +6,11 @@ const dashboard = {
   kpis: { revenue30: 0, revenue7: 0, revenueChange: null, units30: 0, unitsChange: null, salesRecords30: 0, productCount: 0, inventoryValue: 0, grossProfit30: 0, profitMargin30: 0, slowMovingCount: 0 },
   trend: [], topProducts: [], categories: [], riskCounts: { High: 0, Medium: 0, Low: 0, None: 0 }, atRisk: [], slowMoving: [],
   actions: { lowStockCount: 0, lowStock: [], overdueOrders: [], overdueOrderCount: 0, recentMovements: [], importIssues: [], importIssueCount: 0 },
+  billing: {
+    today: { revenue: 0, invoiceCount: 0, averageBillValue: 0 },
+    paymentMethods: ['cash', 'upi', 'card', 'other'].map(method => ({ method, revenue: 0, invoiceCount: 0 })),
+    topProducts: [], dailyTrend: [], monthlyTrend: [],
+  },
 };
 
 test('workspace pages render with readable themed controls on desktop and mobile', async ({ page }) => {
@@ -38,7 +43,8 @@ test('workspace pages render with readable themed controls on desktop and mobile
   const screens = [
     ['/', /welcome back/i], ['/products', /product catalog/i], ['/sales', /record a sale/i],
     ['/inventory', /^inventory$/i], ['/purchasing', /purchasing/i], ['/forecast', /demand forecast/i],
-    ['/assistant', /assistant/i], ['/video', /video analytics/i],
+    ['/assistant', /assistant/i], ['/video', /video analytics/i], ['/pos', /new invoice/i],
+    ['/invoices', /invoice history/i],
   ];
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));

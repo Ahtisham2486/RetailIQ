@@ -1,6 +1,6 @@
 # RetailIQ
 
-RetailIQ is a full-stack retail-operations and intelligence application for independent store owners. It combines a product catalog, sales imports, reason-coded stock control, supplier and purchase-order workflows, inventory insights, demand forecasts, an account-scoped assistant, and optional anonymous footfall analytics.
+RetailIQ is a full-stack retail-operations and intelligence application for independent store owners. It combines a product catalog, an in-person billing/POS workflow, sales imports, reason-coded stock control, supplier and purchase-order workflows, inventory insights, demand forecasts, an account-scoped assistant, and optional anonymous footfall analytics.
 
 > **New here?** Begin with [Team quick start](#team-quick-start) to clone, run, and contribute safely. Then see [Store-owner workflow](#store-owner-workflow), [free Render deployment](#deploy-for-free-on-render), or [INTERVIEW_QA.md](./INTERVIEW_QA.md).
 
@@ -162,6 +162,8 @@ The browser does not connect directly to MongoDB or the ML service. Each private
 | `users` | Account identity and password hash or linked Google identity |
 | `products` | Store catalog, price/cost, stock, minimum stock, and lead time |
 | `sales` | Imported transactions and product/date/quantity/revenue |
+| `invoices` | Owner-scoped POS invoices, item/price/tax snapshots, payment records, and void audit data |
+| `invoicesequences` | Per-owner sequential invoice counters |
 | `forecasts` | Recent prediction snapshots and model evaluation metadata |
 | `salesimports` | Import fingerprints, row issues, and undo status |
 | `suppliers` | Owner-scoped supplier contacts and purchasing terms |
@@ -172,7 +174,7 @@ The browser does not connect directly to MongoDB or the ML service. Each private
 
 ## Run locally with Docker Compose
 
-Docker Compose builds and runs the complete application locally. Only the web frontend is published to the host; MongoDB and the API/forecasting services stay on the private Compose network. MongoDB data is stored in the named `mongo_data` volume. For the recommended hosted Docker deployment, follow [README2.md](./README2.md).
+Docker Compose builds and runs the complete application locally. Only the web frontend is published to the host; MongoDB and the API/forecasting services stay on the private Compose network. MongoDB data is stored in the named `mongo_data` volume. The local MongoDB runs as a one-member `rs0` replica set so POS checkout and void transactions can be tested atomically; startup initializes the replica set without deleting the existing data volume. For the recommended hosted Docker deployment, follow [README2.md](./README2.md).
 
 ### Requirements
 
@@ -266,7 +268,7 @@ The Blueprint uses same-origin frontend `/api` proxying, separate health checks,
 
 ## Store-owner workflow
 
-The application is designed for store operations and inventory planning; it does not include online checkout or payment processing.
+The application supports in-person invoice recording and stock-aware checkout. It records the payment method and amount tendered but does not process a payment through a gateway.
 
 ### 1. Build the catalog
 
@@ -279,29 +281,37 @@ Tea 250g,TEA-250,8901234567890,8.50,Grocery,4.10,24,8,5
 
 `name`, `sku`, and `price` are required. CSV imports accept up to 5,000 data rows; invalid or duplicate rows are reported with their row and reason, while valid rows are imported. SKU is normalized to uppercase and should remain stable because sales imports and purchase-order lines refer to it. Use **Export catalog** to download the current catalog. Opening quantities supplied during manual creation or import are recorded as opening-stock movements.
 
-**Fast product lookup:** the catalog search accepts a name, SKU, or barcode and is focused when the page opens. A USB/Bluetooth retail barcode scanner is the recommended option for a medium shop: inexpensive scanners generally behave like a keyboard, so scan and press Enter (many scanners send Enter automatically). This avoids camera permission, lighting, focus, and browser-compatibility issues. On a supported browser over HTTPS, **Use camera** can read the common EAN/UPC, Code 128, and QR formats supported by that browser. If a scan is not in the catalog, choose **Add as new product** to prefill the scanned identifier. QR codes can carry the same internal identifier, but standard product UPC/EAN barcodes are preferable where suppliers already provide them. Scanning finds a catalog item; it does not record a sale or change stock.
+**Fast product lookup:** the catalog search accepts a name, SKU, or barcode and is focused when the page opens. A USB/Bluetooth retail barcode scanner is the recommended option for a medium shop: inexpensive scanners generally behave like a keyboard, so scan and press Enter (many scanners send Enter automatically). This avoids camera permission, lighting, focus, and browser-compatibility issues. On a supported browser over HTTPS, **Use camera** can read the common EAN/UPC, Code 128, and QR formats supported by that browser. If a scan is not in the catalog, choose **Add as new product** to prefill the scanned identifier. QR codes can carry the same internal identifier, but standard product UPC/EAN barcodes are preferable where suppliers already provide them. A catalog lookup alone does not record a sale; checkout in **POS** creates the invoice and stock movement.
 
-Editing product details does not change stock. To preserve an audit trail, stock changes go through **Inventory → Adjust stock** or an inbound purchase-order receipt. Deleting a product removes its sales and forecast records; a product referenced by an open purchase order cannot be deleted.
+Editing product details does not change stock. To preserve an audit trail, stock changes go through **Inventory → Adjust stock**, POS checkout/void, or an inbound purchase-order receipt. A product referenced by an open purchase order or any retained invoice cannot be deleted.
 
-### 2. Import sales
+### 2. Bill a customer at POS
+
+Open **POS**, search by product name/SKU/barcode or scan a barcode with the focused search field, then add items to the cart. Adjust quantity, per-item discount, GST (0%, 5%, 12%, 18%, or 28%), tax-inclusive/exclusive pricing, and an optional bill discount. Select Cash, UPI, Card, or Other; enter cash received to calculate change. The server independently loads current prices, validates available stock, recalculates all amounts to paise precision, then creates the invoice, linked sales, stock deductions, and before/after stock movements in one MongoDB transaction. Checkout retries reuse an idempotency key and do not create duplicate sales.
+
+Invoice numbers are sequential per owner account, which is the store boundary in the current single-store-per-account model. **Invoice history** supports search, status/date filters, pagination, printing, PDF download, and voiding. A voided invoice remains in the audit history; stock is restored once, a reversal movement is created, and linked sales are marked voided and excluded from analytics/forecast inputs. The local Compose MongoDB is configured as a replica set; production MongoDB must support transactions (MongoDB Atlas does). GST values are configurable per item but the app does not collect GSTIN/HSN or claim jurisdiction-specific invoice compliance.
+
+Payment methods are recorded only. RetailIQ does not authorize or capture Cash, UPI, or Card payments through a gateway.
+
+### 3. Import sales
 
 Open **Sales import**, choose a CSV with `date,sku,quantity,unit_price`, preview it, fix any invalid rows, and import. Dates must be real calendar dates, quantities must be positive, and each SKU must exist in this store's catalog. The included `backend/sample-data/sales_demo.csv` has intentionally invalid sample rows. Exact repeated rows in a file are flagged and require confirmation; a file matching a successful prior import is blocked until that import is undone. **Import history** keeps rejected-row details and lets the owner undo a batch by removing its sales records; saved forecasts are cleared because they may depend on the removed data. Sales imports do not adjust stock.
 
-### 3. Manage stock and suppliers
+### 4. Manage stock and suppliers
 
 - In **Inventory → Adjust stock**, select a product, enter a positive whole-number change to add units or a negative change to remove units, choose a reason (count correction, damaged, lost, return, or other), and optionally add a note. A negative adjustment cannot take stock below zero.
 - In **Inventory → Movement history**, review opening stock, adjustments, and purchase receipts. Each row shows the SKU, event, signed quantity, before/after balance, reason/reference, and date.
 - In **Purchasing**, add suppliers with contact details, payment terms, and typical lead time. Supplier names are unique within a store. Supplier records used by purchase-order history cannot be deleted.
 
-### 4. Replenish from a supplier
+### 5. Replenish from a supplier
 
 Create a draft purchase order by selecting a supplier and one or more catalog products, quantities, and unit costs. If unit cost is left blank, the product's current cost is used. The order number is generated when omitted. Review the draft and choose **Mark ordered** when the supplier confirms it. Enter quantities actually delivered on each open line and choose **Record receipt**. Partial deliveries are supported; only received units increase stock, and repeated receipts cannot exceed the outstanding quantity. A complete receipt closes the order. Draft, ordered, and partially received orders can be cancelled; cancelling does not erase any stock already received. Received costs update each product's current cost. A purchase-order receipt also creates a stock-movement ledger entry.
 
 The order flow does not send an order to the supplier, make a payment, or create a shipment. The owner uses the saved order details to place the real-world order and records its state in RetailIQ.
 
-### 5. Use the insights
+### 6. Use the insights
 
-- **Dashboard:** sales totals and comparisons, product/category performance, inventory indicators, low-stock items, overdue purchase orders, recent stock movements, and rejected import batches.
+- **Dashboard:** sales totals and comparisons, today's billed revenue/count/average bill, payment-method mix, billed daily/monthly trends, top billed products, product/category performance, inventory indicators, low-stock items, overdue purchase orders, recent stock movements, and rejected import batches. POS sales appear once in the existing sales totals and are not added a second time.
 - **Inventory → Stock-out risk:** compares recent daily sales and current stock against supplier lead time. Reorder suggestions incorporate a demand estimate, demand spread, safety stock, and a seven-day review period.
 - **Inventory → Slow-moving and dead stock:** highlights products with inventory tied up and low/no recent sales.
 - **Forecast:** generate 1–30 days of demand forecasts (7 days by default), inspect model/baseline metrics, and compare saved predictions with actual imported sales using MAE and WAPE.
@@ -387,6 +397,7 @@ If you are upgrading an older database, back it up first and check for duplicate
 - Reason-coded stock adjustments, opening-stock events, and an inventory audit ledger.
 - Supplier CSV stock receipts with SKU/barcode matching, preview, deduplication, row errors, and movement history.
 - Manual multi-product sales, atomic stock deduction, payment/tax/discount details, profit fields, and historical sales CSV preview/import.
+- POS product search by name/SKU/barcode, multi-item cart, line/bill discounts, GST inclusive/exclusive calculations, cash/UPI/card/other records, idempotent transactional checkout, sequential invoices, printable/PDF invoice views, paginated history, and audited void/reversal flow.
 - Sales dashboard, product performance, stock-out risk, slow/dead stock, and reorder suggestions.
 - Demand forecasts evaluated against simple baselines using chronological (not shuffled) time splits, with transparent MAE/RMSE/WAPE metrics.
 - A business assistant that can run without an LLM key; optional LLM responses are checked against data-derived facts.
@@ -410,18 +421,21 @@ Push-Location .\ml-service
 Pop-Location
 npm --prefix frontend run build
 npm --prefix backend audit --omit=dev --audit-level=high
+npm --prefix frontend audit --audit-level=high
 docker compose --env-file .env config --quiet
+npm --prefix frontend run test:e2e -- --grep "billing preview|POS barcode|invoice history|workspace pages"
 ```
 
 Backend tests do not require a database and include pure inventory/CSV logic, product CSV validation, auth protections, and Google OAuth configuration/state checks. The tests do not contact Google or need OAuth credentials. Run the Python test command from the `ml-service` directory so its `app` package resolves; the Python tests require dependencies from `ml-service/requirements.txt`. The frontend build verifies production compilation and reports chunk sizes. The dependency audit checks production backend dependencies. Compose config validation checks environment interpolation and deployment syntax; it does not start services.
 
-The MongoDB-backed purchase-order/stock-ledger integration test is skipped by `npm --prefix backend test` unless `MONGO_URI` is set. With the Compose stack running, execute it against the application database with:
+The MongoDB-backed purchase-order/stock-ledger and POS transaction integration tests are skipped by `npm --prefix backend test` unless `MONGO_URI` is set. With the Compose stack running, execute them against the local replica set with:
 
 ```powershell
 docker compose --env-file .env exec -T backend node --test test/operations.integration.test.js
+docker compose --env-file .env exec -T backend node --test test/billing.integration.test.js
 ```
 
-It creates a uniquely named temporary test account and operation records, checks over-receipt rejection, partial/final receiving, stock/cost changes, and movement balances, then removes the test records in a `finally` cleanup.
+These tests create uniquely named temporary records, check receipt/checkout/void behavior, idempotency, taxes, invoice sequencing, owner isolation, concurrent overselling protection, analytics, and movement balances, then remove the test records in a `finally` cleanup. No production service or production data is used.
 
 ## Forecast model: training and evaluation
 
@@ -463,6 +477,7 @@ All application endpoints are under `/api`. Private routes require the authentic
 | Authentication | `/auth/register`, `/auth/login`, `/auth/me`, `/auth/logout`, `/auth/google` | Email/password sessions and optional Google OAuth |
 | Products | `/products`, `/products/import`, `/products/export.csv` | Catalog CRUD, CSV import/export |
 | Sales | `GET/POST /sales`, `/sales/imports`, `/sales/import/preview`, `/sales/import`, `/sales/imports/:importId/undo` | Manual sales, stock deduction, history, duplicate-aware CSV import, and owner-scoped undo |
+| Billing/POS | `POST /billing/checkout`, `/billing/invoices`, `/billing/invoices/:id`, `/billing/invoices/:id/void` | Idempotent transactional checkout, owner-scoped invoice history, and audited reversal |
 | Inventory | `/inventory/risks`, `/inventory/slow-moving`, `/inventory/adjustments`, `/inventory/movements`, `/inventory/import/preview`, `/inventory/import` | Stock insights, reason-coded adjustments, ledger, supplier CSV stock receipts |
 | Suppliers | `/suppliers` | Owner-scoped supplier list and maintenance |
 | Purchase orders | `/purchase-orders`, `/purchase-orders/:id/order`, `/purchase-orders/:id/receive`, `/purchase-orders/:id/cancel` | Draft, order, partial/full receive, and cancel lifecycle |
@@ -481,9 +496,11 @@ Start with `docker compose --env-file .env up --build -d`; confirm all four serv
 
 | Area | What to try | Expected result |
 | --- | --- | --- |
-| Dashboard | Open **Dashboard** and inspect KPIs, 30-day comparison, sales trend, categories, top products, inventory health, and the action center. | Seeded revenue and charts appear; low stock, overdue orders, recent movements, and rejected imports link to follow-up pages. |
+| Dashboard | Open **Dashboard** and inspect KPIs, billing revenue/count/average, payment mix, daily/monthly billed trends, top billed products, sales trend, categories, inventory health, and the action center. | Invoice metrics reflect issued invoices; voided sales are excluded and billed transactions are counted once in sales totals. |
 | Products | Search and paginate; add a product with opening stock, edit product details, export the catalog, or import a CSV. | Changes persist on refresh and are private to the signed-in account; CSV errors identify rejected rows. |
 | Sales import | Open **Sales import**; preview `backend/sample-data/sales_demo.csv`, inspect valid/invalid rows, import, then review Import history. | Valid rows are imported, repeated uploads are blocked, rejected rows remain reviewable, and the batch can be undone. |
+| POS checkout | Search a test SKU or barcode, add a product, change quantity/discount/GST, select a payment record, complete checkout, then print/download the invoice. | The API recomputes totals, assigns an owner-scoped invoice number, decrements stock once, creates one linked Sale and a before/after movement per item, and shows the persistent invoice. |
+| Invoice void | Open an issued test invoice, optionally enter a reason, and void it. Try the action again or reload. | Invoice remains marked voided, stock is restored once, reversal movements are preserved, and associated sales are excluded from reporting. |
 | Inventory | Review risk/slow stock; adjust stock with a reason; open movement history. | A valid adjustment changes stock and adds an auditable before/after ledger event. |
 | Purchasing | Add a supplier, create a draft PO with a catalog item, mark it ordered, then record a partial receipt and the remaining quantity. | Only received quantities increase stock; receipt rows appear in movement history; a fully received order closes. |
 | Forecast | Open **Forecast**, generate a forecast, and inspect forecast values and baseline/model evaluation. Import sales through predicted dates, then inspect accuracy comparisons. | Forecast history is compared with actual imported units by date; a new account needs sales first, and comparisons need actual data through forecast dates. |
@@ -549,6 +566,7 @@ The root `.env` configures Docker Compose. `backend/.env` configures the backend
 | Atlas reports `not allowed to do action [find] on [test.users]` | Set the database path in `MONGO_URI` to the intended database (the project default is `/retailiq`) and ensure the Atlas database user has read/write access to it. Keep `authSource=admin` for standard Atlas database users. |
 | Login or a protected request fails after production proxy setup | Keep frontend and API same-origin, ensure the proxy forwards the original `Host` and HTTPS protocol, and sign in again to refresh session/CSRF cookies. |
 | Forecast generation reports unavailable/no sales | Confirm the ML container is healthy and that the account has imported sales whose SKUs exist in its product catalog. Check backend and ML logs. |
+| POS checkout reports transactions are required | Use MongoDB Atlas or run the local Compose `rs0` replica set. A standalone MongoDB node is intentionally not allowed for multi-document checkout/void operations. |
 | Google button stays disabled or callback fails | Check that all three Google variables are non-empty and the registered callback URI exactly matches `GOOGLE_REDIRECT_URI`. Google consent/testing-user settings must also allow the account. |
 | CSV rows are rejected | Check the required headers, SKU spelling, date format for sales, whole-number stock/quantities, and row-level error messages. Product imports reject existing SKUs; sales imports require an existing product SKU. |
 | RTSP camera connection is rejected or times out | Configure the destination hostname in `RTSP_ALLOWED_HOSTS`, verify network reachability from the ML container, and use a camera URL the store is authorized to access. |
@@ -559,6 +577,8 @@ The root `.env` configures Docker Compose. `backend/.env` configures the backend
 - Forecasts and reorder quantities are estimates and decision support, not guarantees.
 - Models are retrained on request; forecast evaluation uses recent chronological holdout data.
 - Sales-import history is not a deduplication guarantee: avoid re-importing a previously successful file.
+- Invoice numbering is sequential per account (one account currently represents one store). GSTIN/HSN/SAC and jurisdiction-specific legal invoice fields are not configured.
+- Payment method and amount received are recorded; no payment gateway, settlement, refund, or card/UPI authorization is integrated.
 - Purchase orders record store workflow state, not supplier transmission, invoices, payments, or shipping. A cancellation preserves any quantities already received.
 - Access JWTs use HttpOnly, SameSite cookies and state-changing requests require CSRF protection. The in-memory rate limiter is intended for a single backend instance.
 - Google OAuth is inactive until all three Google settings are configured and the exact callback URI is registered with Google.

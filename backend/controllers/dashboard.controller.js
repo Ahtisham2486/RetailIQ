@@ -5,6 +5,7 @@ import { SalesImport } from '../models/SalesImport.js';
 import { StockMovement } from '../models/StockMovement.js';
 import { getAsOf, salesByDay, salesByProduct } from '../services/analytics.service.js';
 import { getInventory } from '../services/inventory.service.js';
+import { getBillingAnalytics } from '../services/billingAnalytics.service.js';
 import { addDays, toDay, round, sum } from '../utils/helpers.js';
 
 export const getDashboard = async (req, res) => {
@@ -16,7 +17,7 @@ export const getDashboard = async (req, res) => {
   const today = new Date(`${toDay(new Date())}T00:00:00Z`);
   const overdueFilter = { owner, status: { $in: ['ordered', 'partially_received'] }, expectedAt: { $lt: today } };
   const importIssueFilter = { owner, status: 'imported', rejected: { $gt: 0 } };
-  const [byDay, byProduct, previousByProduct, inventory, productCount, overdueOrders, overdueOrderCount, recentMovements, importIssues, importIssueCount, periodSales] = await Promise.all([
+  const [byDay, byProduct, previousByProduct, inventory, productCount, overdueOrders, overdueOrderCount, recentMovements, importIssues, importIssueCount, periodSales, billing] = await Promise.all([
     salesByDay(owner, previousFrom, asOf), salesByProduct(owner, from, asOf),
     salesByProduct(owner, previousFrom, addDays(from, -1)), getInventory(owner), Product.countDocuments({ owner }),
     PurchaseOrder.find(overdueFilter)
@@ -27,7 +28,8 @@ export const getDashboard = async (req, res) => {
     SalesImport.find(importIssueFilter).sort({ createdAt: -1 }).limit(5)
       .select('importId fileName rejected createdAt').lean(),
     SalesImport.countDocuments(importIssueFilter),
-    Sale.find({ owner, date: { $gte: from, $lte: asOf } }).select('product quantity revenue profit costPrice').lean(),
+    Sale.find({ owner, status: { $ne: 'voided' }, date: { $gte: from, $lte: asOf } }).select('product quantity revenue profit costPrice').lean(),
+    getBillingAnalytics(owner),
   ]);
 
   const trend = Array.from({ length: 30 }, (_, i) => {
@@ -110,7 +112,7 @@ export const getDashboard = async (req, res) => {
         highRiskCount: riskCounts.High,
         slowMovingCount: slowMoving.length,
       },
-      trend, topProducts, categories, riskCounts, atRisk, slowMoving,
+      trend, topProducts, categories, riskCounts, atRisk, slowMoving, billing,
       actions: {
         lowStockCount: inventory.items.filter((i) => i.product.stock <= i.product.minStock).length,
         lowStock,

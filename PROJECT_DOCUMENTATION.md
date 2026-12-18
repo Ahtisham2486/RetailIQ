@@ -5,6 +5,7 @@
 RetailIQ is a full-stack retail operations and decision-support application. It includes:
 
 - owner-scoped product and catalog management;
+- barcode-compatible point-of-sale checkout, sequential invoices, printable/PDF invoice views, and audited voiding;
 - CSV sales import with preview, validation, duplicate review, undo, and import history;
 - dashboard KPIs, trends, category performance, and risk summaries;
 - inventory risk, reorder, slow-moving/dead-stock, adjustment, and stock-movement workflows;
@@ -22,7 +23,7 @@ Browser
   -> React/Vite frontend
   -> Nginx same-origin /api proxy
   -> Node/Express API
-       -> MongoDB Atlas or local MongoDB
+       -> MongoDB Atlas or local MongoDB replica set (billing transactions)
        -> FastAPI ML service (forecast/video)
 ```
 
@@ -33,7 +34,13 @@ The browser is not given direct MongoDB or ML-service access. Backend routes use
 | `frontend/` | React 19, Vite, Nginx | UI and same-origin API proxy |
 | `backend/` | Node.js 22, Express 5, Mongoose | Authentication and application APIs |
 | `ml-service/` | Python 3.12, FastAPI | Forecasting and optional video analysis |
-| MongoDB | MongoDB 7 / Atlas | Persistent application data |
+| MongoDB | MongoDB 7 / Atlas | Persistent application data; checkout/void require replica-set transaction support |
+
+### Billing/POS data flow
+
+The existing account owner is the store/tenant boundary because this repository has no separate Store model. POS search reuses the owner-scoped product API. The checkout service reads current catalog prices/costs, computes money in paise, and writes the invoice, one linked Sale per product line, stock deductions, and before/after stock movements in one MongoDB transaction. An idempotency key and request fingerprint make safe retries return the already-created invoice. Invoice numbers are sequential per owner.
+
+Voiding retains the invoice and its snapshots, restores stock once, writes `sale_reversal` movements, and marks linked Sale records voided. Existing sales/forecast analytics exclude voided rows, while invoice-only dashboard metrics aggregate issued invoices. Thus POS revenue is not separately added to existing sales totals. Payment method and tender are records only; no gateway is integrated. GSTIN, HSN/SAC, and jurisdiction-specific legal fields are not currently configured.
 
 ## 3. Repository and deployment history
 
@@ -109,6 +116,8 @@ docker compose --env-file .env ps
 
 Open `http://localhost:8080`.
 
+The local Compose MongoDB runs as a one-member `rs0` replica set; its health check initializes transaction support without removing the existing MongoDB data volume. MongoDB Atlas also supports the billing transactions. Standalone MongoDB is intentionally rejected by checkout/void with `TRANSACTIONS_REQUIRED`.
+
 Useful demo login:
 
 - email: `demo@retailiq.local`
@@ -122,6 +131,9 @@ The demo account and credentials are synthetic/local evaluation data. They shoul
 
 - Frontend production build.
 - Backend Node test suite.
+- MongoDB-backed billing tests for GST/discount totals, invoice sequencing, idempotency, tenant isolation, concurrent stock protection, void restoration, and billed analytics.
+- Playwright POS/invoice UI and responsive-readability tests.
+- Frontend dependency audit and production build.
 - Nginx/Docker Compose configuration checks.
 - Backend private-route unauthenticated checks.
 - Backend auth, CSRF, origin, malformed JSON, and payload tests.
@@ -162,17 +174,19 @@ The demo account was used to verify login, read endpoints, forecast generation, 
 - forecast upstream errors include actionable status/detail;
 - health endpoint now reports database and ML dependency status;
 - auth cookies are request-aware for local HTTP and production HTTPS;
+- POS invoice/void workflows use MongoDB transactions, request idempotency, linked sales, and reversal movements;
+- billed analytics are based on issued invoices while existing sales and forecasting totals include each billed Sale once;
 - page and shell branding was updated toward Retialiq.
 
 ## 8. Suggested future improvements
 
 Prioritized improvements:
 
-1. Replace Render's legacy duplicate services with one canonical frontend/API/ML blueprint and remove obsolete services.
+1. Keep Render deployment configuration aligned with the canonical frontend/API/ML services and verify health after each release.
 2. Add a release/deploy health dashboard with commit SHA, environment, database, ML, and dependency status.
-3. Add automated Playwright UI coverage for login, registration, demo login, dashboard, and critical workflows.
-4. Add role and organization/team tenancy if the app will support more than one store owner.
-5. Add audit history for products, inventory adjustments, purchase orders, imports, and account actions.
+3. Expand automated Playwright UI coverage for login, registration, demo login, and remaining workflows.
+4. Add role and organization/team tenancy if one owner needs multiple branches.
+5. Add broader audit history for product, purchase-order, import, and account actions.
 6. Add API contract documentation (OpenAPI/Swagger) and generated client types.
 7. Add observable backend metrics, structured request IDs, log correlation, and alerting.
 8. Add forecast backtesting confidence bands and freshness/error reporting in the UI.
@@ -196,10 +210,8 @@ The canonical hosted topology for future work is:
 - API: `retialiq-api`
 - ML: `retialiq-ml`
 
-Legacy `koshur-retailiq-*` services are not the canonical target and should only remain until
-traffic, custom domains, environment variables, and rollback needs are migrated and explicitly
-verified. Removing legacy services is an account-side Render operation and should be performed
-after the canonical services have been proven healthy.
+The legacy `koshur-retailiq-*` services have been removed from Render. Only the canonical services
+above should be used for deployment and health checks.
 
 Credential rotation and secret replacement must be performed in the owner Render/MongoDB/OAuth
 accounts. The repository cannot rotate or prove provider credentials.

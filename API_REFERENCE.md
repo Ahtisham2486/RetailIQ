@@ -46,6 +46,10 @@ Protected routes require the `accessToken` HttpOnly cookie and CSRF challenge he
 | POST | `/sales/import/preview` | Preview CSV import |
 | POST | `/sales/import` | Import CSV |
 | POST | `/sales/imports/:importId/undo` | Undo import |
+| POST | `/billing/checkout` | Create an invoice and atomically deduct stock |
+| GET | `/billing/invoices` | Search/filter/paginate the owner's invoices |
+| GET | `/billing/invoices/:id` | Read one owner-scoped invoice |
+| POST | `/billing/invoices/:id/void` | Void an invoice, reverse stock, and retain the audit record |
 | GET | `/inventory/risks` | Stock risks |
 | GET | `/inventory/slow-moving` | Slow/dead stock |
 | GET | `/inventory/movements` | Stock movement ledger |
@@ -64,6 +68,30 @@ Protected routes require the `accessToken` HttpOnly cookie and CSRF challenge he
 | POST | `/assistant/chat` | Grounded assistant answer |
 | GET/POST | `/video` | Video analyses/upload/live routes |
 
+### Billing checkout
+
+`POST /billing/checkout` requires both the normal `X-CSRF-Token` and an `Idempotency-Key` header (8–128 characters). Reuse the same key and identical body when retrying a request whose response may have been lost. A reused key with a different body returns `409 IDEMPOTENCY_KEY_REUSED`.
+
+```json
+{
+  "items": [
+    { "productId": "65a000000000000000000001", "quantity": 2, "discountAmount": 1.5, "taxRate": 18 }
+  ],
+  "taxMode": "exclusive",
+  "billDiscount": 2,
+  "paymentMethod": "cash",
+  "amountReceived": 250,
+  "customerName": "Optional",
+  "customerPhone": "Optional"
+}
+```
+
+`taxMode` is `exclusive` or `inclusive`; GST rates are limited to 0%, 5%, 12%, 18%, or 28%. `paymentMethod` is `cash`, `upi`, `card`, or `other`. The server reads current product prices/costs and recalculates all totals; client-calculated totals are not accepted. Cash requires the amount received to cover the total and records change. Non-cash amount received must equal the total.
+
+The authenticated account is the store boundary because the existing application has no separate Store model. Invoice numbers are sequential and unique per account (`INV-000001`, `INV-000002`, ...). Checkout writes the invoice, one linked Sale per product line, stock deductions, and stock movements in one MongoDB transaction. MongoDB must support transactions (Atlas or a replica set); standalone MongoDB returns `503 TRANSACTIONS_REQUIRED` rather than attempting a partial checkout.
+
+Voiding is an audited status change, not deletion. The API restores stock once, adds `sale_reversal` movements, marks linked Sale records voided, and excludes them from dashboard and forecast analytics. A repeat void is idempotent. Invoice history query parameters are `page`, `limit`, `q` (invoice/customer/phone), `status` (`issued` or `voided`), `from`, and `to` (date filters are inclusive when supplied as `YYYY-MM-DD`).
+
 ## Request headers
 
 - `X-CSRF-Token`: required for state-changing authenticated requests.
@@ -73,6 +101,9 @@ Protected routes require the `accessToken` HttpOnly cookie and CSRF challenge he
 ## Security notes
 
 - Every application record is account/owner scoped.
+- POS invoices are retained after voiding; products referenced by any invoice cannot be deleted.
+- POS payment methods record cashier-entered payment details only; no card/UPI gateway is integrated.
+- Invoice GST calculations do not supply a tax-registration number, HSN/SAC codes, or jurisdiction-specific legal invoice configuration.
 - Cookies are HttpOnly and SameSite=Lax.
 - Production cookies are Secure.
 - Cross-origin state changes are origin checked.

@@ -10,7 +10,7 @@ Small and medium shop owners often manage product lists, sales files, stock coun
 
 ### 2. Who is the intended user?
 
-An independent store owner or a small team that needs practical product and inventory management without the complexity of a large enterprise resource-planning system. The current deployment is a single-store application per account; it does not yet provide staff roles, multiple branches, or a complete point-of-sale terminal.
+An independent store owner or a small team that needs practical product, checkout, inventory, and supplier management without the complexity of a large enterprise resource-planning system. The current tenancy model is one store per owner account; it does not yet provide staff roles or multiple branches.
 
 ### 3. How does an owner add products?
 
@@ -22,7 +22,7 @@ Retail products commonly arrive with UPC/EAN barcodes, and inexpensive USB or Bl
 
 ### 5. What is the recommended scanning setup?
 
-For a medium shop, use a basic USB/Bluetooth barcode scanner that behaves as a keyboard. Focus the Product Catalog search box and scan; the code is searched as a SKU/barcode, and most scanners can send Enter automatically. This is generally more dependable than camera scanning in a busy shop because it avoids focus, lighting, permission, and browser-support issues. The camera option is a convenience on supported browsers over HTTPS or localhost, not a requirement.
+For a medium shop, use a basic USB/Bluetooth barcode scanner that behaves as a keyboard. Focus the Product Catalog or POS search box and scan; the code is searched as a SKU/barcode, and most scanners can send Enter automatically. The POS adds a matching product to the current cart. This is generally more dependable than camera scanning in a busy shop because it avoids lighting, permission, and browser-support issues.
 
 ### 6. What happens when a scanned barcode is not found?
 
@@ -42,11 +42,11 @@ No. RetailIQ records the order and receiving workflow, but does not email or tra
 
 ### 10. Does RetailIQ include checkout or payments?
 
-No. The current product focuses on catalog management, sales-data import, inventory visibility, and purchasing. It does not take customer payments or serve as a complete point-of-sale system. Keeping this scope explicit avoids implying that analytics imports are live checkout transactions.
+RetailIQ now has an in-person POS workflow that searches/scans products, manages a cart, calculates line/bill discounts and supported GST rates, records a payment method and amount tendered, and issues a printable/downloadable invoice. Checkout validates stock and atomically creates the invoice, linked sales, and stock movements. However, the payment method is only recorded; there is no UPI/card/payment-gateway authorization, capture, settlement, or refund. The invoice also lacks configurable GSTIN/HSN/SAC and jurisdiction-specific legal fields.
 
 ### 11. What small-shop problems are addressed, and what is still missing?
 
-The current features help with scattered product records, repeated catalog entry, identifying products by code, overlooked low stock, unexplained stock differences, supplier contact/order notes, partial deliveries, and finding overdue orders or rejected import rows. The Forecast page also compares saved predictions with actual imported sales. Important future areas include staff permissions, multi-store stock transfers, purchase-order PDF/email transmission, returns tied to original sales, expiry/batch tracking, offline operation, accounting integration, and a live POS/receipt workflow. These should be prioritized with real shop-owner feedback rather than assumed to be universally needed.
+The current features help with scattered product records, barcode checkout, sequential invoice records, stock deductions/reversals, low stock, supplier orders, partial deliveries, sales reporting, and forecasts. A voided invoice remains auditable and restores stock once. Important future areas include staff permissions, multiple branches, gateway processing/refunds, legally configurable tax invoice fields, returns tied to original payments, expiry/batch tracking, offline operation, and accounting integration.
 
 ## Forecasting and analytics questions
 
@@ -80,11 +80,11 @@ The frontend is a React application built with Vite and served by Nginx. Nginx a
 
 ### 18. How is one store's data kept separate from another's?
 
-Authenticated API handlers use the signed-in owner's ID in database queries and writes. Product SKUs and barcodes are unique within an owner rather than globally. The browser does not connect directly to MongoDB or the ML service. A separate account should be used during testing to verify tenant isolation.
+Authenticated API handlers use the signed-in owner's ID in database queries and writes, including invoice lookup and per-owner invoice numbering. Product SKUs and barcodes are unique within an owner rather than globally. The browser does not connect directly to MongoDB or the ML service. The current model treats one owner account as one store; use separate accounts to verify isolation.
 
 ### 19. How are stock changes made auditable?
 
-Opening stock, reason-coded manual adjustments, and purchase-order receipts create stock movement records with the product/SKU, signed quantity, before/after balances, reason or reference, and timestamp. Product editing intentionally does not directly overwrite on-hand stock.
+Opening stock, reason-coded manual adjustments, purchase-order receipts, POS checkout, and invoice voiding create stock movement records with the product/SKU, signed quantity, before/after balances, reason/reference, and timestamp. Checkout and void are MongoDB transactions; voided invoices and linked Sale rows are retained for audit, and voided sales are excluded from dashboard/forecast analytics. Products referenced by invoices cannot be deleted.
 
 ### 20. How is authentication protected?
 
@@ -96,11 +96,11 @@ The feature uses OpenCV's built-in HOG people detector for approximate aggregate
 
 ### 22. What automated tests exist?
 
-The backend has database-free Node tests for core calculations, sales/product CSV validation (including stable import fingerprints), authentication, and route protections. There is a MongoDB-backed integration test for order receiving and stock-ledger behavior. The Python ML service has pytest tests for forecast shape, chronological splitting, leakage prevention, baseline behavior, and API authentication. The frontend has a production Vite build; Compose configuration and backend dependency-audit commands are documented in the main README.
+The backend has database-free Node tests for calculations, sales/product CSV validation, authentication, and route protections, plus MongoDB-backed purchase-order and POS integration tests. POS coverage includes server-calculated GST/discounts, invoice numbering, retries, owner isolation, concurrent overselling, void reversal, and analytics. Playwright covers POS checkout, invoice history, billing calculations, and responsive readability. The Python ML service has pytest tests for forecasts and API authentication. See README for exact commands.
 
 ### 23. What has not been tested automatically?
 
-Real Google consent/callback requires credentials; camera scanning requires a compatible browser, camera, and secure context; physical scanner behavior depends on the scanner's keyboard-wedge settings. Production TLS, backups, restore procedures, and the user's cloud provider must be validated in the target deployment environment.
+Real Google consent/callback requires credentials; physical scanner behavior depends on scanner keyboard-wedge settings. Payment gateway processing, legal tax invoice registration/configuration, production TLS, backups, restore procedures, and the target cloud deployment still require separate validation/configuration. POS transactions require Atlas or another MongoDB replica set; standalone MongoDB is not supported for checkout.
 
 ## Deployment questions
 
@@ -124,12 +124,13 @@ MongoDB is intentionally not published to the host. Use `docker compose --env-fi
 
 1. Sign in with a non-production account.
 2. Open **Products**, search an existing SKU, and optionally scan a barcode with a keyboard-wedge scanner.
-3. Add a product with a test barcode and opening stock; verify it appears in the catalog.
-4. Filter to **Needs reorder** or **Out of stock** and explain the minimum-stock indicator.
-5. Check the dashboard action center for low stock, overdue orders, recent movements, and rejected import rows.
-6. Record a reason-coded stock adjustment and show the before/after movement.
-7. Add a supplier, create an order, record a partial delivery, and show the remaining quantity.
-8. Generate a forecast; after sales cover forecast dates, compare predictions with actuals and explain the error metrics and limitations.
-9. Mention honestly that checkout, supplier transmission, staff roles, and multi-branch support are not implemented.
+3. Open **POS**, scan/search, adjust quantity, discount, GST, and tender, then issue a test invoice.
+4. Print or download the invoice and inspect its retained item/price/tax snapshot.
+5. Void the test invoice and verify stock restoration, reversal movement, and void status.
+6. Check billed revenue/payment mix/trends and verify a voided sale no longer contributes to analytics.
+7. Filter **Invoice history** by status/date and inspect pagination.
+8. Add a product with a test barcode and opening stock; verify it appears in the catalog.
+9. Filter to **Needs reorder** or **Out of stock**, inspect a stock movement, and explain minimum-stock alerts.
+10. Generate a forecast and explain the model metrics/limitations. Clarify that payments are recorded only, not gateway-processed.
 
 See [README.md](./README.md) for setup, test commands, and public deployment instructions.

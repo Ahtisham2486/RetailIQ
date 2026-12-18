@@ -1,6 +1,10 @@
 {
   "openapi": "3.0.3",
-  "info": { "title": "RetailIQ API", "version": "1.0.0" },
+  "info": {
+    "title": "RetailIQ API",
+    "version": "1.1.0",
+    "description": "Authenticated retail operations API. POS amounts are recalculated from catalog data on the server."
+  },
   "servers": [{ "url": "/api" }],
   "paths": {
     "/health": { "get": { "responses": { "200": { "description": "Healthy" } } } },
@@ -10,12 +14,21 @@
     "/auth/login": { "post": { "responses": { "200": { "description": "Authenticated" } } } },
     "/auth/me": { "get": { "responses": { "200": { "description": "Current user" } } } },
     "/auth/logout": { "post": { "responses": { "200": { "description": "Logged out" } } } },
-    "/dashboard": { "get": { "responses": { "200": { "description": "Dashboard data" } } } },
+    "/dashboard": {
+      "get": {
+        "summary": "Get owner dashboard and billed invoice analytics",
+        "responses": { "200": { "description": "Sales, inventory, and invoice metrics. POS revenue is already represented once in sales totals." } },
+        "security": [{ "accessToken": [] }]
+      }
+    },
     "/products": {
-      "get": { "responses": { "200": { "description": "Products" } } },
+      "get": { "responses": { "200": { "description": "Products; q searches product name, SKU, and barcode" } } },
       "post": { "responses": { "201": { "description": "Created" } } }
     },
-    "/sales": { "get": { "responses": { "200": { "description": "Owner sales history" } } }, "post": { "responses": { "201": { "description": "Sale recorded and stock deducted" } } } },
+    "/sales": {
+      "get": { "responses": { "200": { "description": "Owner sales history; POS-linked voided rows remain visible with status=voided" } } },
+      "post": { "responses": { "201": { "description": "Sale recorded and stock deducted" } } }
+    },
     "/sales/import/preview": { "post": { "responses": { "200": { "description": "Preview" } } } },
     "/sales/import": { "post": { "responses": { "201": { "description": "Imported" } } } },
     "/inventory/risks": { "get": { "responses": { "200": { "description": "Risks" } } } },
@@ -24,6 +37,169 @@
     "/suppliers": { "get": { "responses": { "200": { "description": "Suppliers" } } }, "post": { "responses": { "201": { "description": "Created" } } } },
     "/purchase-orders": { "get": { "responses": { "200": { "description": "Orders" } } }, "post": { "responses": { "201": { "description": "Created" } } } },
     "/forecasts/generate": { "post": { "responses": { "201": { "description": "Generated" } } } },
-    "/assistant/chat": { "post": { "responses": { "200": { "description": "Assistant answer" } } } }
+    "/assistant/chat": { "post": { "responses": { "200": { "description": "Assistant answer" } } } },
+    "/billing/checkout": {
+      "post": {
+        "summary": "Issue an invoice and atomically deduct stock",
+        "description": "Reuses an identical prior result when the Idempotency-Key and request body match. Requires a MongoDB replica set or Atlas transaction support.",
+        "security": [{ "accessToken": [], "csrfToken": [] }],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "Stable unique value for safely retrying this checkout.",
+            "schema": { "type": "string", "minLength": 8, "maxLength": 128 }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CheckoutRequest" },
+              "examples": {
+                "cashCheckout": {
+                  "value": {
+                    "items": [{ "productId": "65a000000000000000000001", "quantity": 2, "discountAmount": 1.5, "taxRate": 18 }],
+                    "taxMode": "exclusive",
+                    "billDiscount": 2,
+                    "paymentMethod": "cash",
+                    "amountReceived": 250,
+                    "customerName": "Optional",
+                    "customerPhone": "Optional"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Invoice issued",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/InvoiceResponse" } } }
+          },
+          "200": { "description": "Identical idempotent checkout already completed" },
+          "400": { "description": "Invalid product, quantity, discount, tax, or payment amount" },
+          "404": { "description": "Product not found in this owner's catalog" },
+          "409": { "description": "Insufficient stock or idempotency key reused with a different request" },
+          "503": { "description": "Database unavailable or transaction support is not configured" }
+        }
+      }
+    },
+    "/billing/invoices": {
+      "get": {
+        "summary": "Search and paginate owner invoices",
+        "security": [{ "accessToken": [] }],
+        "parameters": [
+          { "in": "query", "name": "page", "schema": { "type": "integer", "minimum": 1 } },
+          { "in": "query", "name": "limit", "schema": { "type": "integer", "minimum": 1, "maximum": 100 } },
+          { "in": "query", "name": "q", "description": "Search invoice number, customer name, or phone", "schema": { "type": "string" } },
+          { "in": "query", "name": "status", "schema": { "type": "string", "enum": ["issued", "voided"] } },
+          { "in": "query", "name": "from", "description": "Inclusive YYYY-MM-DD or ISO timestamp", "schema": { "type": "string" } },
+          { "in": "query", "name": "to", "description": "Inclusive YYYY-MM-DD or ISO timestamp", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Paginated owner-scoped invoices" },
+          "400": { "description": "Invalid filter" }
+        }
+      }
+    },
+    "/billing/invoices/{id}": {
+      "get": {
+        "summary": "Get an owner-scoped invoice",
+        "security": [{ "accessToken": [] }],
+        "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "Invoice details",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/InvoiceResponse" } } }
+          },
+          "404": { "description": "Invoice not found" }
+        }
+      }
+    },
+    "/billing/invoices/{id}/void": {
+      "post": {
+        "summary": "Void invoice and reverse stock once",
+        "description": "Keeps the invoice, creates sale_reversal movements, marks linked sales voided, and excludes those rows from analytics.",
+        "security": [{ "accessToken": [], "csrfToken": [] }],
+        "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": false,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VoidInvoiceRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Invoice voided or already voided",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/InvoiceResponse" } } }
+          },
+          "404": { "description": "Invoice not found for this owner" },
+          "409": { "description": "Stock or linked sales records could not be safely reversed" },
+          "503": { "description": "Database unavailable or transaction support is not configured" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "accessToken": { "type": "apiKey", "in": "cookie", "name": "accessToken" },
+      "csrfToken": { "type": "apiKey", "in": "header", "name": "X-CSRF-Token" }
+    },
+    "schemas": {
+      "CheckoutRequest": {
+        "type": "object",
+        "required": ["items", "taxMode", "paymentMethod"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": ["productId", "quantity", "taxRate"],
+              "properties": {
+                "productId": { "type": "string" },
+                "quantity": { "type": "integer", "minimum": 1, "maximum": 10000 },
+                "discountAmount": { "type": "number", "minimum": 0 },
+                "taxRate": { "type": "integer", "enum": [0, 5, 12, 18, 28] }
+              }
+            }
+          },
+          "taxMode": { "type": "string", "enum": ["exclusive", "inclusive"] },
+          "billDiscount": { "type": "number", "minimum": 0 },
+          "paymentMethod": { "type": "string", "enum": ["cash", "upi", "card", "other"] },
+          "amountReceived": { "type": "number", "minimum": 0 },
+          "customerName": { "type": "string", "maxLength": 150 },
+          "customerPhone": { "type": "string", "maxLength": 32 }
+        }
+      },
+      "VoidInvoiceRequest": {
+        "type": "object",
+        "properties": { "reason": { "type": "string", "maxLength": 500 } }
+      },
+      "InvoiceResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "_id": { "type": "string" },
+              "invoiceNumber": { "type": "string", "example": "INV-000001" },
+              "status": { "type": "string", "enum": ["issued", "voided"] },
+              "storeName": { "type": "string" },
+              "items": { "type": "array", "items": { "type": "object" } },
+              "subtotal": { "type": "number" },
+              "discountTotal": { "type": "number" },
+              "taxableAmount": { "type": "number" },
+              "taxAmount": { "type": "number" },
+              "total": { "type": "number" },
+              "amountReceived": { "type": "number" },
+              "change": { "type": "number" }
+            }
+          }
+        }
+      }
+    }
   }
 }

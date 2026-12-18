@@ -1,6 +1,8 @@
 services:
   mongo:
-    image: mongo:7
+    build:
+      context: ./mongo
+    image: retailiq-mongo:7-rs
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USERNAME:?Set MONGO_USERNAME in .env}
@@ -8,7 +10,9 @@ services:
     volumes:
       - mongo_data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      test:
+        - CMD-SHELL
+        - mongosh --quiet --username "$${MONGO_INITDB_ROOT_USERNAME}" --password "$${MONGO_INITDB_ROOT_PASSWORD}" --authenticationDatabase admin --eval 'try { rs.status(); quit(0); } catch (error) { rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo:27017"}]}); quit(1); }'
       interval: 10s
       timeout: 5s
       retries: 10
@@ -40,7 +44,7 @@ services:
       NODE_ENV: production
       PORT: 5000
       APP_ORIGIN: ${APP_ORIGIN:-}
-      MONGO_URI: mongodb://${MONGO_USERNAME:?Set MONGO_USERNAME in .env}:${MONGO_PASSWORD:?Set MONGO_PASSWORD in .env}@mongo:27017/retailiq?authSource=admin
+      MONGO_URI: mongodb://${MONGO_USERNAME:?Set MONGO_USERNAME in .env}:${MONGO_PASSWORD:?Set MONGO_PASSWORD in .env}@mongo:27017/retailiq?authSource=admin&replicaSet=rs0
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

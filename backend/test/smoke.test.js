@@ -285,6 +285,10 @@ test('all private API endpoints reject unauthenticated requests', async () => {
     ['POST', '/api/purchase-orders/000000000000000000000001/receive'],
     ['POST', '/api/purchase-orders/000000000000000000000001/cancel'],
     ['GET', '/api/dashboard'],
+    ['POST', '/api/billing/checkout'],
+    ['GET', '/api/billing/invoices'],
+    ['GET', '/api/billing/invoices/000000000000000000000001'],
+    ['POST', '/api/billing/invoices/000000000000000000000001/void'],
     ['POST', '/api/assistant/chat'],
   ];
 

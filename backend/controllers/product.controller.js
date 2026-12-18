@@ -3,6 +3,7 @@ import { Sale } from '../models/Sale.js';
 import { Forecast } from '../models/Forecast.js';
 import { StockMovement } from '../models/StockMovement.js';
 import { PurchaseOrder } from '../models/PurchaseOrder.js';
+import { Invoice } from '../models/Invoice.js';
 import { parseProductsCsv } from '../services/productCsv.service.js';
 import { AppError } from '../utils/AppError.js';
 import { asString, escapeRegex, pick, getPaging } from '../utils/helpers.js';
@@ -122,6 +123,9 @@ export const deleteProduct = async (req, res) => {
     'lines.product': product._id,
   })) {
     throw new AppError('This product has an open purchase order and cannot be deleted.', 409, 'PRODUCT_IN_USE');
+  }
+  if (await Invoice.exists({ owner: req.user._id, 'items.product': product._id })) {
+    throw new AppError('This product appears on an invoice and cannot be deleted.', 409, 'PRODUCT_IN_USE');
   }
   await product.deleteOne();
   await Promise.all([

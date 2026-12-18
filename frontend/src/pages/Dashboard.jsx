@@ -75,7 +75,7 @@ export default function Dashboard() {
               <span className="status-chip"><i /> DATA PIPELINE READY</span>
               <strong className="mono">WINDOW / 30 DAYS</strong>
               <span>Through {String(data.asOf).slice(0, 10)}</span>
-              <Link to="/sales">View sales →</Link>
+              <Link to="/pos">Open point of sale →</Link>
             </div>
           </section>
 
@@ -92,6 +92,70 @@ export default function Dashboard() {
             <Metric label="Inventory value" value={money(data.kpis.inventoryValue)} detail={<span className="metric-note">At current cost</span>} />
             <Metric label="Gross profit" value={money(data.kpis.grossProfit30)} detail={<span className="metric-note">{fmt(data.kpis.profitMargin30)}% margin · last 30 days</span>} />
             <Metric label="Products tracked" value={fmt(data.kpis.productCount)} detail={<span className="metric-note">{data.kpis.salesRecords30.toLocaleString()} sales records this period</span>} />
+          </section>
+
+          <section className="billing-dashboard" aria-label="Billing analytics">
+            <div className="billing-dashboard-heading">
+              <div><span className="eyebrow">POINT OF SALE / ISSUED INVOICES</span><h2>Billing performance</h2><p>Voided invoices are excluded. Existing sales totals already include billed sales once.</p></div>
+              <Link className="button-link" to="/invoices">Manage invoices →</Link>
+            </div>
+            <div className="billing-kpi-grid">
+              <Metric label="Billed revenue today" value={money(data.billing.today.revenue)} detail={<span className="metric-note">Issued invoices · UTC business day</span>} />
+              <Metric label="Invoices today" value={fmt(data.billing.today.invoiceCount)} detail={<span className="metric-note">Issued, not voided</span>} />
+              <Metric label="Average bill value" value={money(data.billing.today.averageBillValue)} detail={<span className="metric-note">Today's billed revenue ÷ invoices</span>} />
+            </div>
+            <div className="billing-chart-grid">
+              <article className="dashboard-panel">
+                <div className="panel-heading"><div><span className="eyebrow">INVOICE TREND</span><h3>Daily billed revenue</h3></div><span className="small muted">Last 30 days</span></div>
+                {data.billing.dailyTrend.some((point) => point.revenue > 0) ? (
+                  <div className="chart-area billing-chart">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={data.billing.dailyTrend}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#435661" vertical={false} />
+                        <XAxis dataKey="date" tickFormatter={(date) => date.slice(5)} tick={{ fill: 'var(--chart-axis)', fontSize: 10 }} tickLine={false} axisLine={false} minTickGap={20} />
+                        <YAxis tick={{ fill: 'var(--chart-axis)', fontSize: 10 }} tickLine={false} axisLine={false} width={44} />
+                        <Tooltip labelFormatter={(date) => String(date).slice(0, 10)} formatter={(value) => [money(value), 'Billed revenue']} />
+                        <Line type="monotone" dataKey="revenue" name="Billed revenue" stroke="#73d9ce" strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : <p className="chart-empty">Daily invoice revenue will appear here after checkout.</p>}
+              </article>
+              <article className="dashboard-panel">
+                <div className="panel-heading"><div><span className="eyebrow">MONTHLY PERFORMANCE</span><h3>Monthly billed revenue</h3></div><span className="small muted">Last 12 months</span></div>
+                {data.billing.monthlyTrend.some((point) => point.revenue > 0) ? (
+                  <div className="chart-area billing-chart">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={data.billing.monthlyTrend}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#435661" vertical={false} />
+                        <XAxis dataKey="month" tickFormatter={(month) => month.slice(5)} tick={{ fill: 'var(--chart-axis)', fontSize: 10 }} tickLine={false} axisLine={false} />
+                        <YAxis tick={{ fill: 'var(--chart-axis)', fontSize: 10 }} tickLine={false} axisLine={false} width={44} />
+                        <Tooltip labelFormatter={(month) => month} formatter={(value) => [money(value), 'Billed revenue']} />
+                        <Line type="monotone" dataKey="revenue" name="Billed revenue" stroke="#a8c9ff" strokeWidth={2.5} dot={{ r: 2 }} activeDot={{ r: 4 }} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : <p className="chart-empty">Monthly invoice revenue will appear here after checkout.</p>}
+              </article>
+              <article className="dashboard-panel billing-insights">
+                <div className="panel-heading"><div><span className="eyebrow">PAYMENT MIX</span><h3>Recorded methods today</h3></div></div>
+                <div className="billing-payment-list">
+                  {data.billing.paymentMethods.map((method) => (
+                    <div key={method.method}><span className="capitalize">{method.method}</span><strong>{money(method.revenue)}</strong><small>{method.invoiceCount} invoices</small></div>
+                  ))}
+                </div>
+              </article>
+              <article className="dashboard-panel billing-insights">
+                <div className="panel-heading"><div><span className="eyebrow">LAST 30 DAYS</span><h3>Top billed products</h3></div></div>
+                {data.billing.topProducts.length ? (
+                  <div className="billing-top-products">
+                    {data.billing.topProducts.map((product) => (
+                      <div key={product.productId}><span><strong>{product.name}</strong><small>{product.sku} · {fmt(product.units)} units</small></span><strong>{money(product.revenue)}</strong></div>
+                    ))}
+                  </div>
+                ) : <p className="chart-empty">Billed product leaders will appear here after checkout.</p>}
+              </article>
+            </div>
           </section>
 
           <section className="action-center" aria-label="Tasks to review">

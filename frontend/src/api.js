@@ -39,11 +39,11 @@ async function csrfChallenge() {
 }
 
 // Returns the whole JSON ({ success, data, page, total ...}).
-export async function apiRaw(path, { method = 'GET', body } = {}) {
+export async function apiRaw(path, { method = 'GET', body, headers: extraHeaders = {} } = {}) {
   const verb = method.toUpperCase();
-  const headers = {};
+  const headers = { ...extraHeaders };
   const formData = typeof FormData !== 'undefined' && body instanceof FormData;
-  if (body !== undefined && !formData) headers['Content-Type'] = 'application/json';
+  if (body !== undefined && !formData && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
   if (!['GET', 'HEAD', 'OPTIONS'].includes(verb)) {
     headers['X-CSRF-Token'] = csrfToken || await csrfChallenge();
   }

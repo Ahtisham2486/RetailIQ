@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
-import { State, Pager, fmt, day } from '../components/Ui.jsx';
+import { Badge, State, Pager, fmt, day } from '../components/Ui.jsx';
 
 const MAX_MB = 5;
 
@@ -176,8 +176,8 @@ export default function Sales() {
         {history.data && (
           <div className="card">
             {history.data.data.length === 0 ? <p className="muted">No sales yet.</p> : (
-              <table><thead><tr><th>Date</th><th>Transaction</th><th>SKU</th><th>Qty</th><th>Unit price</th><th>Cost</th><th>Profit</th><th>Payment</th><th>Revenue</th></tr></thead>
-                <tbody>{history.data.data.map((s) => <tr key={s._id}><td>{day(s.date)}</td><td>{s.transactionId?.slice(0, 12) || 'Imported'}</td><td>{s.sku}</td><td>{s.quantity}</td><td>{fmt(s.unitPrice)}</td><td>{fmt(s.costPrice)}</td><td>{fmt(s.profit)}</td><td>{s.paymentMethod || '-'}</td><td>{fmt(s.revenue)}</td></tr>)}</tbody></table>
+              <table><thead><tr><th>Date</th><th>Transaction</th><th>SKU</th><th>Qty</th><th>Unit price</th><th>Cost</th><th>Profit</th><th>Payment</th><th>Revenue</th><th>Status</th></tr></thead>
+                <tbody>{history.data.data.map((s) => <tr key={s._id}><td>{day(s.date)}</td><td>{s.transactionId?.slice(0, 12) || 'Imported'}</td><td>{s.sku}</td><td>{s.quantity}</td><td>{fmt(s.unitPrice)}</td><td>{fmt(s.costPrice)}</td><td>{fmt(s.profit)}</td><td>{s.paymentMethod || '-'}</td><td>{fmt(s.revenue)}</td><td><Badge kind={s.status === 'voided' ? 'muted' : 'good'}>{s.status || 'completed'}</Badge></td></tr>)}</tbody></table>
             )}
             <Pager page={history.data.page} limit={history.data.limit} total={history.data.total} onChange={setPage} />
           </div>
