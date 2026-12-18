@@ -9,7 +9,7 @@ import { useApi } from '../hooks/useApi.js';
 import { Badge, fmt, riskKind, State } from '../components/Ui.jsx';
 
 const money = (value) => `₹${fmt(value)}`;
-const categoryColors = ['#0e7c86', '#2f9e94', '#72b7aa', '#e5a447', '#8796a2'];
+const categoryColors = ['var(--chart-category-1)', 'var(--chart-category-2)', 'var(--chart-category-3)', 'var(--chart-category-4)', 'var(--chart-category-5)'];
 
 function Trend({ value }) {
   if (value === null || value === undefined) {
@@ -127,9 +127,9 @@ export default function Dashboard() {
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={data.trend} margin={{ top: 12, right: 8, left: 4, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#edf1f2" vertical={false} />
-                      <XAxis dataKey="date" tickFormatter={(date) => date.slice(5)} tickLine={false} axisLine={false} fontSize={11} minTickGap={24} />
-                      <YAxis yAxisId="revenue" tickFormatter={(value) => value >= 1000 ? `${(value / 1000).toFixed(0)}k` : value} tickLine={false} axisLine={false} fontSize={11} width={40} />
-                      <YAxis yAxisId="units" orientation="right" tickLine={false} axisLine={false} fontSize={11} width={32} />
+                      <XAxis dataKey="date" tickFormatter={(date) => date.slice(5)} tick={{ fill: 'var(--chart-axis)', fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={24} />
+                      <YAxis yAxisId="revenue" tickFormatter={(value) => value >= 1000 ? `${(value / 1000).toFixed(0)}k` : value} tick={{ fill: 'var(--chart-axis)', fontSize: 11 }} tickLine={false} axisLine={false} width={40} />
+                      <YAxis yAxisId="units" orientation="right" tick={{ fill: 'var(--chart-axis)', fontSize: 11 }} tickLine={false} axisLine={false} width={32} />
                       <Tooltip
                         labelFormatter={(date) => String(date).slice(0, 10)}
                         formatter={(value, name) => [name === 'Revenue' ? money(value) : `${fmt(value)} units`, name]}
@@ -153,8 +153,8 @@ export default function Dashboard() {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.categories} layout="vertical" margin={{ top: 4, right: 16, left: 4, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#edf1f2" horizontal={false} />
-                      <XAxis type="number" tickFormatter={(value) => value >= 1000 ? `${(value / 1000).toFixed(0)}k` : value} tickLine={false} axisLine={false} fontSize={11} />
-                      <YAxis type="category" dataKey="category" tickLine={false} axisLine={false} fontSize={11} width={90} />
+                      <XAxis type="number" tickFormatter={(value) => value >= 1000 ? `${(value / 1000).toFixed(0)}k` : value} tick={{ fill: 'var(--chart-axis)', fontSize: 11 }} tickLine={false} axisLine={false} />
+                      <YAxis type="category" dataKey="category" tick={{ fill: 'var(--chart-axis)', fontSize: 11 }} tickLine={false} axisLine={false} width={90} />
                       <Tooltip formatter={(value) => [money(value), 'Revenue']} contentStyle={{ border: '1px solid #e3e9eb', borderRadius: 10 }} />
                       <Bar dataKey="revenue" radius={[0, 5, 5, 0]} maxBarSize={24}>
                         {data.categories.map((category, index) => <Cell key={category.category} fill={categoryColors[index % categoryColors.length]} />)}

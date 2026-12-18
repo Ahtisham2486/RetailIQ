@@ -95,12 +95,12 @@ export default function Forecast() {
                   <div style={{ height: 260 }}>
                     <ResponsiveContainer>
                       <LineChart data={product.points}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#d5e3e3" />
-                        <XAxis dataKey="date" tickFormatter={(date) => date.slice(5)} fontSize={12} />
-                        <YAxis fontSize={12} />
-                        <Tooltip /><Legend />
-                        <Line type="monotone" dataKey="actual" name="Actual sales" stroke="#10232f" dot={false} strokeWidth={2} />
-                        <Line type="monotone" dataKey="predicted" name="Forecast" stroke="#7c3aed" dot={false} strokeWidth={2} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                        <XAxis dataKey="date" tickFormatter={(date) => date.slice(5)} tick={{ fill: 'var(--chart-axis)', fontSize: 12 }} axisLine={{ stroke: 'var(--app-border)' }} tickLine={false} />
+                        <YAxis tick={{ fill: 'var(--chart-axis)', fontSize: 12 }} axisLine={{ stroke: 'var(--app-border)' }} tickLine={false} />
+                        <Tooltip contentStyle={{ background: '#f8fbfc', border: '1px solid #aab9be', borderRadius: 8 }} labelStyle={{ color: '#10232f' }} itemStyle={{ color: '#10232f' }} /><Legend wrapperStyle={{ color: '#d6e1e4', fontSize: 12 }} />
+                        <Line type="monotone" dataKey="actual" name="Actual sales" stroke="var(--chart-actual)" dot={false} strokeWidth={2} />
+                        <Line type="monotone" dataKey="predicted" name="Forecast" stroke="var(--chart-forecast)" dot={false} strokeWidth={2} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -120,12 +120,12 @@ export default function Forecast() {
               <div style={{ height: 280 }}>
                 <ResponsiveContainer>
                   <LineChart data={chart}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#d5e3e3" />
-                    <XAxis dataKey="date" tickFormatter={(d) => d.slice(5)} fontSize={12} />
-                    <YAxis fontSize={12} />
-                    <Tooltip /><Legend />
-                    <Line type="monotone" dataKey="actual" name="Actual sales" stroke="#10232f" dot={false} strokeWidth={2} />
-                    <Line type="monotone" dataKey="estimate" name="Estimated demand" stroke="#7c3aed" strokeDasharray="5 4" dot={false} strokeWidth={2} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                    <XAxis dataKey="date" tickFormatter={(d) => d.slice(5)} tick={{ fill: 'var(--chart-axis)', fontSize: 12 }} axisLine={{ stroke: 'var(--app-border)' }} tickLine={false} />
+                    <YAxis tick={{ fill: 'var(--chart-axis)', fontSize: 12 }} axisLine={{ stroke: 'var(--app-border)' }} tickLine={false} />
+                    <Tooltip contentStyle={{ background: '#f8fbfc', border: '1px solid #aab9be', borderRadius: 8 }} labelStyle={{ color: '#10232f' }} itemStyle={{ color: '#10232f' }} /><Legend wrapperStyle={{ color: '#d6e1e4', fontSize: 12 }} />
+                    <Line type="monotone" dataKey="actual" name="Actual sales" stroke="var(--chart-actual)" dot={false} strokeWidth={2} />
+                    <Line type="monotone" dataKey="estimate" name="Estimated demand" stroke="var(--chart-forecast)" strokeDasharray="5 4" dot={false} strokeWidth={2} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
