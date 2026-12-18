@@ -5,12 +5,14 @@ const stockMovementSchema = new mongoose.Schema(
     owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
     sku: { type: String, required: true },
-    type: { type: String, enum: ['opening', 'adjustment', 'receipt'], required: true },
+    type: { type: String, enum: ['opening', 'adjustment', 'receipt', 'sale'], required: true },
     quantityDelta: { type: Number, required: true },
     quantityBefore: { type: Number, required: true },
     quantityAfter: { type: Number, required: true },
     reason: { type: String, required: true, trim: true },
     reference: { type: String, trim: true, default: '' },
+    supplier: { type: String, trim: true, default: '' },
+    occurredAt: { type: Date },
   },
   { timestamps: true }
 );

@@ -15,7 +15,15 @@ export default function Sales() {
   const [allowDuplicateRows, setAllowDuplicateRows] = useState(false);
   const [page, setPage] = useState(1);
   const [importsPage, setImportsPage] = useState(1);
-  const history = useApi(`/sales?limit=8&page=${page}`, { raw: true });
+  const products = useApi('/products?limit=100');
+  const [cart, setCart] = useState([{ productId: '', quantity: 1 }]);
+  const [saleNotice, setSaleNotice] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('cash');
+  const [discount, setDiscount] = useState(0);
+  const [tax, setTax] = useState(0);
+  const [filters, setFilters] = useState({ from: '', to: '', sku: '', category: '', paymentMethod: '' });
+  const filterQuery = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
+  const history = useApi(`/sales?limit=8&page=${page}&${filterQuery}`, { raw: true });
   const imports = useApi(`/sales/imports?limit=5&page=${importsPage}`, { raw: true });
 
   const onFile = async (e) => {
@@ -63,9 +71,35 @@ export default function Sales() {
     finally { setBusy(false); }
   };
 
+  const submitSale = async (event) => {
+    event.preventDefault(); setBusy(true); setError(''); setSaleNotice('');
+    try {
+      const result = await api('/sales', { method: 'POST', body: { items: cart, paymentMethod, discount: Number(discount), tax: Number(tax) } });
+      setSaleNotice(`Recorded ${result.items} items · ${result.transactionId} · total ₹${fmt(result.total)}`);
+      setCart([{ productId: '', quantity: 1 }]); setDiscount(0); setTax(0); history.reload();
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
+  };
+
   return (
     <>
+      <h2>Record a sale</h2>
+      <form className="card" onSubmit={submitSale}>
+        {cart.map((line, index) => <div className="actions" key={index}>
+          <select aria-label="Sale product" required value={line.productId} onChange={e => setCart(cart.map((x, i) => i === index ? { ...x, productId: e.target.value } : x))}>
+            <option value="">Choose product</option>{(products.data ?? []).map(p => <option key={p._id} value={p._id}>{p.name} · {p.sku} · {p.stock} available · ₹{fmt(p.price)}</option>)}
+          </select>
+          <input aria-label="Quantity" type="number" min="1" step="1" required value={line.quantity} onChange={e => setCart(cart.map((x, i) => i === index ? { ...x, quantity: Number(e.target.value) } : x))} />
+          {cart.length > 1 && <button type="button" className="ghost" onClick={() => setCart(cart.filter((_, i) => i !== index))}>Remove</button>}
+        </div>)}
+        <div className="actions"><button type="button" className="ghost" onClick={() => setCart([...cart, { productId: '', quantity: 1 }])}>Add product</button>
+          <label>Payment<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></label>
+          <label>Discount ₹<input type="number" min="0" step="0.01" value={discount} onChange={e => setDiscount(e.target.value)} /></label><label>Tax ₹<input type="number" min="0" step="0.01" value={tax} onChange={e => setTax(e.target.value)} /></label>
+          <button disabled={busy || !products.data?.length}>Record sale</button>
+        </div>
+        {saleNotice && <p className="success-note" role="status">{saleNotice}</p>}
+      </form>
       <h2>Sales import</h2>
+      <p className="small muted"><a href="/sample-data/store_sales_template.csv" download>Download sales CSV template</a> · <a href="/sample-data/store_sales.csv" download>Download 1,120 row interconnected sample dataset</a></p>
       <div className="card">
         <p className="muted small">CSV columns: <code>date</code> (YYYY-MM-DD), <code>sku</code>, <code>quantity</code>, <code>unit_price</code>. Every SKU must already exist in Products.</p>
         <input type="file" accept=".csv" disabled={busy} onChange={onFile} />
@@ -131,12 +165,19 @@ export default function Sales() {
       </State>
 
       <h3>Recent sales</h3>
+      <div className="card actions" aria-label="Sales filters">
+        <label>From<input type="date" value={filters.from} onChange={e => { setFilters({ ...filters, from: e.target.value }); setPage(1); }} /></label>
+        <label>To<input type="date" value={filters.to} onChange={e => { setFilters({ ...filters, to: e.target.value }); setPage(1); }} /></label>
+        <label>SKU<input value={filters.sku} onChange={e => { setFilters({ ...filters, sku: e.target.value }); setPage(1); }} /></label>
+        <label>Category<select value={filters.category} onChange={e => { setFilters({ ...filters, category: e.target.value }); setPage(1); }}><option value="">All categories</option>{[...new Set((products.data ?? []).map(p => p.category))].map(c => <option key={c}>{c}</option>)}</select></label>
+        <label>Payment<select value={filters.paymentMethod} onChange={e => { setFilters({ ...filters, paymentMethod: e.target.value }); setPage(1); }}><option value="">All methods</option><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></label>
+      </div>
       <State loading={history.loading} error={history.error}>
         {history.data && (
           <div className="card">
             {history.data.data.length === 0 ? <p className="muted">No sales yet.</p> : (
-              <table><thead><tr><th>Date</th><th>SKU</th><th>Qty</th><th>Unit price</th><th>Revenue</th></tr></thead>
-                <tbody>{history.data.data.map((s) => <tr key={s._id}><td>{day(s.date)}</td><td>{s.sku}</td><td>{s.quantity}</td><td>{fmt(s.unitPrice)}</td><td>{fmt(s.revenue)}</td></tr>)}</tbody></table>
+              <table><thead><tr><th>Date</th><th>Transaction</th><th>SKU</th><th>Qty</th><th>Unit price</th><th>Cost</th><th>Profit</th><th>Payment</th><th>Revenue</th></tr></thead>
+                <tbody>{history.data.data.map((s) => <tr key={s._id}><td>{day(s.date)}</td><td>{s.transactionId?.slice(0, 12) || 'Imported'}</td><td>{s.sku}</td><td>{s.quantity}</td><td>{fmt(s.unitPrice)}</td><td>{fmt(s.costPrice)}</td><td>{fmt(s.profit)}</td><td>{s.paymentMethod || '-'}</td><td>{fmt(s.revenue)}</td></tr>)}</tbody></table>
             )}
             <Pager page={history.data.page} limit={history.data.limit} total={history.data.total} onChange={setPage} />
           </div>

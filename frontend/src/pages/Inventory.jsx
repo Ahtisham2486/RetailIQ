@@ -9,6 +9,7 @@ export default function Inventory() {
   const [adjustment, setAdjustment] = useState({ productId: '', quantityDelta: '', reason: 'count_correction', notes: '' });
   const [adjustmentError, setAdjustmentError] = useState('');
   const [adjustmentNotice, setAdjustmentNotice] = useState('');
+  const [stockCsv, setStockCsv] = useState(''); const [stockFileName, setStockFileName] = useState(''); const [stockPreview, setStockPreview] = useState(null); const [stockMessage, setStockMessage] = useState(''); const [stockError, setStockError] = useState(''); const [stockResultErrors, setStockResultErrors] = useState([]); const [stockBusy, setStockBusy] = useState(false);
   const products = useApi('/products?limit=100', { raw: true });
   const movements = useApi(`/inventory/movements?page=${movementPage}&limit=20`, { raw: true });
   const risks = useApi('/inventory/risks');
@@ -32,12 +33,29 @@ export default function Inventory() {
   };
 
   const productList = products.data?.data ?? [];
+  const stockFile = async event => { const file = event.target.files?.[0]; event.target.value = ''; setStockPreview(null); setStockError(''); setStockMessage(''); if (!file) return; if (!file.name.endsWith('.csv') || file.size > 10 * 1024 * 1024) { setStockError('Choose a CSV file up to 10 MB.'); return; } setStockFileName(file.name); setStockCsv(await file.text()); };
+  const previewStock = async () => { setStockBusy(true); setStockError(''); try { setStockPreview(await api('/inventory/import/preview', { method: 'POST', body: { csv: stockCsv, fileName: stockFileName } })); } catch (e) { setStockError(e.message); } finally { setStockBusy(false); } };
+  const importStock = async () => { setStockBusy(true); setStockError(''); try { const result = await api('/inventory/import', { method: 'POST', body: { csv: stockCsv, fileName: stockFileName } }); setStockMessage(`Imported ${result.imported} rows; skipped ${result.rejected}.`); setStockResultErrors(result.errors ?? []); setStockPreview(null); await Promise.all([products.reload(), movements.reload(), risks.reload(), slow.reload()]); } catch (e) { setStockError(e.message); } finally { setStockBusy(false); } };
+  const downloadErrors = errors => { const csv = ['row,reason', ...errors.map(e => `${e.row},"${String(e.reason).replaceAll('"', '""')}"`)].join('\r\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); const a = document.createElement('a'); a.href = url; a.download = 'supplier-import-errors.csv'; a.click(); URL.revokeObjectURL(url); };
 
   return (
     <div className="inventory-page">
       <section className="ops-page-heading">
         <div><span className="eyebrow">STOCK CONTROL / REPLENISHMENT SIGNALS</span><h1>Inventory</h1>
           <p>Adjust on-hand quantities with an audit reason, and track every opening, receipt and correction in the movement ledger.</p></div>
+      </section>
+      <section className="dashboard-panel">
+        <div className="panel-heading"><div><span className="eyebrow">SUPPLIER STOCK RECEIPT</span><h2>Import supplier CSV</h2></div><a href="/sample-data/supplier_inventory.csv" download>Sample dataset</a></div>
+        <p className="small muted">Required columns: product_name, sku, purchase_price, selling_price, quantity. Optional: barcode, category, supplier, date, reorder_level. Existing SKU/barcode receives stock; unmatched products are created.</p>
+        <input type="file" accept=".csv,text/csv" disabled={stockBusy} onChange={stockFile} />
+        <button disabled={!stockCsv || stockBusy} onClick={previewStock}>Preview import</button>
+        {stockError && <p className="error" role="alert">{stockError}</p>}{stockMessage && <p className="success-note" role="status">{stockMessage}</p>}
+        {stockResultErrors.length > 0 && <button className="ghost" onClick={() => downloadErrors(stockResultErrors)}>Download skipped row report</button>}
+        {stockPreview && <div><p>{stockPreview.total} rows: {stockPreview.validCount} valid, {stockPreview.invalidCount} skipped</p>{stockPreview.previousImport && <p className="error">This file was already imported.</p>}
+          <div className="table-scroll"><table><thead><tr><th>Product</th><th>SKU</th><th>Qty</th><th>Action</th></tr></thead><tbody>{stockPreview.sample.map((r, i) => <tr key={i}><td>{r.name}</td><td>{r.sku}</td><td>{r.quantity}</td><td>{r.action}</td></tr>)}</tbody></table></div>
+          {stockPreview.errors.length > 0 && <button className="ghost" onClick={() => downloadErrors(stockPreview.errors)}>Download row errors</button>}
+          <button disabled={stockBusy || !stockPreview.validCount || Boolean(stockPreview.previousImport)} onClick={importStock}>Import valid rows</button>
+        </div>}
       </section>
       <div className="tabs">
         <button className={tab === 'risk' ? 'active' : ''} onClick={() => setTab('risk')}>Stock-out risk</button>

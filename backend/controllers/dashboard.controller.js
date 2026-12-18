@@ -1,4 +1,5 @@
 import { Product } from '../models/Product.js';
+import { Sale } from '../models/Sale.js';
 import { PurchaseOrder } from '../models/PurchaseOrder.js';
 import { SalesImport } from '../models/SalesImport.js';
 import { StockMovement } from '../models/StockMovement.js';
@@ -15,7 +16,7 @@ export const getDashboard = async (req, res) => {
   const today = new Date(`${toDay(new Date())}T00:00:00Z`);
   const overdueFilter = { owner, status: { $in: ['ordered', 'partially_received'] }, expectedAt: { $lt: today } };
   const importIssueFilter = { owner, status: 'imported', rejected: { $gt: 0 } };
-  const [byDay, byProduct, previousByProduct, inventory, productCount, overdueOrders, overdueOrderCount, recentMovements, importIssues, importIssueCount] = await Promise.all([
+  const [byDay, byProduct, previousByProduct, inventory, productCount, overdueOrders, overdueOrderCount, recentMovements, importIssues, importIssueCount, periodSales] = await Promise.all([
     salesByDay(owner, previousFrom, asOf), salesByProduct(owner, from, asOf),
     salesByProduct(owner, previousFrom, addDays(from, -1)), getInventory(owner), Product.countDocuments({ owner }),
     PurchaseOrder.find(overdueFilter)
@@ -26,6 +27,7 @@ export const getDashboard = async (req, res) => {
     SalesImport.find(importIssueFilter).sort({ createdAt: -1 }).limit(5)
       .select('importId fileName rejected createdAt').lean(),
     SalesImport.countDocuments(importIssueFilter),
+    Sale.find({ owner, date: { $gte: from, $lte: asOf } }).select('product quantity revenue profit costPrice').lean(),
   ]);
 
   const trend = Array.from({ length: 30 }, (_, i) => {
@@ -51,6 +53,10 @@ export const getDashboard = async (req, res) => {
     units: sum(byProduct.map((r) => r.units)),
   };
   const change = (value, baseline) => baseline > 0 ? round(((value - baseline) / baseline) * 100, 1) : null;
+  const productCosts = new Map(inventory.items.map(i => [String(i.product._id), i.product.cost]));
+  const grossProfit30 = round(periodSales.reduce((total, sale) => total + (Number.isFinite(sale.profit) && sale.profit !== 0 ? sale.profit : sale.revenue - (sale.costPrice ?? productCosts.get(String(sale.product)) ?? 0) * sale.quantity), 0), 2);
+  const weekStart = addDays(asOf, -6);
+  const weekRevenue = round([...byDay].filter(([date]) => date >= toDay(weekStart)).reduce((s, [, v]) => s + v.revenue, 0), 2);
 
   const categoryTotals = new Map();
   for (const row of byProduct) {
@@ -91,6 +97,10 @@ export const getDashboard = async (req, res) => {
       asOf,
       kpis: {
         revenue30: round(current.revenue, 2),
+        grossProfit30,
+        profitMargin30: current.revenue > 0 ? round(grossProfit30 / current.revenue * 100, 1) : 0,
+        revenue7: weekRevenue,
+        revenueMonth: round(current.revenue, 2),
         revenueChange: change(current.revenue, previous.revenue),
         units30: current.units,
         unitsChange: change(current.units, previous.units),

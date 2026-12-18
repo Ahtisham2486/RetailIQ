@@ -385,7 +385,8 @@ If you are upgrading an older database, back it up first and check for duplicate
 - Product create, read, update, delete, search, pagination, and CSV import/export.
 - Supplier directory and purchase orders with draft/order/cancel states, partial receiving, product-cost updates, and stock movement history.
 - Reason-coded stock adjustments, opening-stock events, and an inventory audit ledger.
-- CSV sales preview and import with row-level validation and paginated sales history.
+- Supplier CSV stock receipts with SKU/barcode matching, preview, deduplication, row errors, and movement history.
+- Manual multi-product sales, atomic stock deduction, payment/tax/discount details, profit fields, and historical sales CSV preview/import.
 - Sales dashboard, product performance, stock-out risk, slow/dead stock, and reorder suggestions.
 - Demand forecasts evaluated against simple baselines using chronological (not shuffled) time splits, with transparent MAE/RMSE/WAPE metrics.
 - A business assistant that can run without an LLM key; optional LLM responses are checked against data-derived facts.
@@ -461,8 +462,8 @@ All application endpoints are under `/api`. Private routes require the authentic
 | --- | --- | --- |
 | Authentication | `/auth/register`, `/auth/login`, `/auth/me`, `/auth/logout`, `/auth/google` | Email/password sessions and optional Google OAuth |
 | Products | `/products`, `/products/import`, `/products/export.csv` | Catalog CRUD, CSV import/export |
-| Sales | `/sales`, `/sales/imports`, `/sales/import/preview`, `/sales/import`, `/sales/imports/:importId/undo` | Sales history, duplicate-aware preview, import history, and owner-scoped undo |
-| Inventory | `/inventory/risks`, `/inventory/slow-moving`, `/inventory/adjustments`, `/inventory/movements` | Stock insights, reason-coded adjustments, ledger |
+| Sales | `GET/POST /sales`, `/sales/imports`, `/sales/import/preview`, `/sales/import`, `/sales/imports/:importId/undo` | Manual sales, stock deduction, history, duplicate-aware CSV import, and owner-scoped undo |
+| Inventory | `/inventory/risks`, `/inventory/slow-moving`, `/inventory/adjustments`, `/inventory/movements`, `/inventory/import/preview`, `/inventory/import` | Stock insights, reason-coded adjustments, ledger, supplier CSV stock receipts |
 | Suppliers | `/suppliers` | Owner-scoped supplier list and maintenance |
 | Purchase orders | `/purchase-orders`, `/purchase-orders/:id/order`, `/purchase-orders/:id/receive`, `/purchase-orders/:id/cancel` | Draft, order, partial/full receive, and cancel lifecycle |
 | Forecasts | `/forecasts`, `/forecasts/evaluation`, `/forecasts/generate`, `/forecasts/:productId` | Generate forecasts, compare matured predictions to actual sales, and inspect forecasts |
@@ -471,6 +472,8 @@ All application endpoints are under `/api`. Private routes require the authentic
 | Health | `/health` | Backend health status |
 
 For exact request/response shapes, see the route and controller source under `backend/routes/` and `backend/controllers/`. API paths are relative to `/api`; the browser accesses them through the same-origin Nginx proxy.
+
+CSV headers, limits, matching rules, workflows, and the included interconnected Indian retail datasets are described in [CSV workflows](docs/CSV_WORKFLOWS.md). The Sales page includes downloadable sales template/sample links; Inventory includes the supplier dataset link.
 
 ## End-to-end feature walkthrough
 

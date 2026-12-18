@@ -9,6 +9,12 @@ const saleSchema = new mongoose.Schema(
     quantity: { type: Number, required: true, min: 0 },
     unitPrice: { type: Number, required: true, min: 0 },
     revenue: { type: Number, required: true, min: 0 },
+    transactionId: { type: String, trim: true, index: true },
+    costPrice: { type: Number, min: 0, default: 0 },
+    profit: { type: Number, default: 0 },
+    discount: { type: Number, min: 0, default: 0 },
+    tax: { type: Number, min: 0, default: 0 },
+    paymentMethod: { type: String, trim: true, default: 'other' },
     importId: { type: String },
   },
   { timestamps: true }

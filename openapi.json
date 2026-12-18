@@ -15,9 +15,12 @@
       "get": { "responses": { "200": { "description": "Products" } } },
       "post": { "responses": { "201": { "description": "Created" } } }
     },
+    "/sales": { "get": { "responses": { "200": { "description": "Owner sales history" } } }, "post": { "responses": { "201": { "description": "Sale recorded and stock deducted" } } } },
     "/sales/import/preview": { "post": { "responses": { "200": { "description": "Preview" } } } },
     "/sales/import": { "post": { "responses": { "201": { "description": "Imported" } } } },
     "/inventory/risks": { "get": { "responses": { "200": { "description": "Risks" } } } },
+    "/inventory/import/preview": { "post": { "responses": { "200": { "description": "Supplier CSV preview" } } } },
+    "/inventory/import": { "post": { "responses": { "201": { "description": "Supplier inventory imported" } } } },
     "/suppliers": { "get": { "responses": { "200": { "description": "Suppliers" } } }, "post": { "responses": { "201": { "description": "Created" } } } },
     "/purchase-orders": { "get": { "responses": { "200": { "description": "Orders" } } }, "post": { "responses": { "201": { "description": "Created" } } } },
     "/forecasts/generate": { "post": { "responses": { "201": { "description": "Generated" } } } },

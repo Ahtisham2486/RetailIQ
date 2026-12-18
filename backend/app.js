@@ -25,6 +25,7 @@ app.use((req, res, next) => {
 // body-parser skips a request that is already parsed, so the 100kb parser below ignores these.
 app.use('/api/sales/import', express.json({ limit: '6mb' }));
 app.use('/api/products/import', express.json({ limit: '6mb' }));
+app.use('/api/inventory/import', express.json({ limit: '12mb' }));
 app.use(express.json({ limit: '100kb' }));
 app.use('/api', routes);
 app.use(notFound);      // runs only if no route matched

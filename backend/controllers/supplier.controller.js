@@ -5,8 +5,63 @@ import { Product } from '../models/Product.js';
 import { StockMovement } from '../models/StockMovement.js';
 import { AppError } from '../utils/AppError.js';
 import { getPaging } from '../utils/helpers.js';
+import { parseSupplierCsv } from '../services/supplierCsv.service.js';
+import { StockImport } from '../models/StockImport.js';
 
 const FIELDS = ['name', 'contactName', 'email', 'phone', 'paymentTerms', 'leadTimeDays', 'notes'];
+
+export const previewStockCsv = async (req, res) => {
+  const parsed = parseSupplierCsv(req.body?.csv);
+  const [products, previousImport] = await Promise.all([
+    Product.find({ owner: req.user._id }).select('sku barcode').lean(),
+    StockImport.findOne({ owner: req.user._id, fingerprint: parsed.fingerprint }).select('importId fileName createdAt imported').lean(),
+  ]);
+  const skuSet = new Set(products.map(p => p.sku.toUpperCase())); const barcodeSet = new Set(products.map(p => p.barcode).filter(Boolean));
+  const valid = parsed.valid.map(row => ({ ...row, action: skuSet.has(row.sku) || (row.barcode && barcodeSet.has(row.barcode)) ? 'update' : 'create' }));
+  res.json({ success: true, data: { ...parsed, validCount: valid.length, invalidCount: parsed.invalid.length, sample: valid.slice(0, 15), errors: parsed.invalid, valid, previousImport } });
+};
+
+export const importStockCsv = async (req, res) => {
+  const owner = req.user._id; const parsed = parseSupplierCsv(req.body?.csv);
+  if (await StockImport.exists({ owner, fingerprint: parsed.fingerprint })) throw new AppError('This supplier file was already imported.', 409, 'IMPORT_ALREADY_EXISTS');
+  const existing = await Product.find({ owner }).select('sku barcode stock').lean();
+  const bySku = new Map(existing.map(p => [p.sku.toUpperCase(), p])); const byBarcode = new Map(existing.filter(p => p.barcode).map(p => [p.barcode, p]));
+  const errors = [...parsed.invalid]; const changed = []; const created = []; let imported = 0;
+  const importId = randomUUID();
+  try {
+    for (const row of parsed.valid) {
+      let product = bySku.get(row.sku) || (row.barcode ? byBarcode.get(row.barcode) : null);
+      try {
+        if (product && row.barcode && product.barcode && product.barcode !== row.barcode) throw new AppError(`Barcode conflicts with SKU ${product.sku}`, 409, 'IDENTIFIER_CONFLICT');
+        if (!product && row.barcode && byBarcode.has(row.barcode)) product = byBarcode.get(row.barcode);
+        let before = 0;
+        if (!product) {
+          const doc = await Product.create({ owner, name: row.name, sku: row.sku, ...(row.barcode ? { barcode: row.barcode } : {}), category: row.category, cost: row.cost, price: row.price, stock: row.quantity, minStock: row.minStock });
+          product = { _id: doc._id, sku: doc.sku }; created.push(doc._id);
+        } else {
+          const updated = await Product.findOneAndUpdate({ _id: product._id, owner }, { $inc: { stock: row.quantity }, $set: { name: row.name, category: row.category, cost: row.cost, price: row.price, minStock: row.minStock, ...(row.barcode && !product.barcode ? { barcode: row.barcode } : {}) } }, { returnDocument: 'after', runValidators: true });
+          if (!updated) throw new Error('Product disappeared during import');
+          before = updated.stock - row.quantity;
+        }
+        changed.push({ product, before, quantity: row.quantity, row });
+        if (row.quantity > 0) await StockMovement.create({ owner, product: product._id, sku: product.sku, type: created.includes(product._id) ? 'opening' : 'receipt', quantityDelta: row.quantity, quantityBefore: before, quantityAfter: before + row.quantity, reason: 'Supplier CSV stock receipt', supplier: row.supplier, occurredAt: row.date ? new Date(row.date) : new Date(), reference: importId });
+        imported += 1;
+      } catch (error) {
+        if (error?.code === 11000) errors.push({ row: row.rowNumber, reason: `SKU or barcode already exists: ${row.sku}` });
+        else throw error;
+      }
+    }
+    await StockImport.create({ owner, importId, fingerprint: parsed.fingerprint, fileName: String(req.body?.fileName ?? '').slice(0, 200), imported, rejected: errors.length, rowIssues: errors.slice(0, 500) });
+  } catch (error) {
+    await StockMovement.deleteMany({ owner, reference: importId });
+    for (const c of changed) if (!created.includes(c.product._id)) await Product.updateOne({ _id: c.product._id, owner }, { $inc: { stock: -c.quantity } });
+    if (created.length) await Product.deleteMany({ owner, _id: { $in: created } });
+    await StockImport.deleteOne({ owner, importId });
+    if (error?.code === 11000) throw new AppError('This supplier file was already imported.', 409, 'IMPORT_ALREADY_EXISTS');
+    throw error;
+  }
+  res.status(201).json({ success: true, data: { importId, imported, rejected: errors.length, errors: errors.slice(0, 100) } });
+};
 
 export const listSuppliers = async (req, res) => {
   const suppliers = await Supplier.find({ owner: req.user._id }).sort({ name: 1 }).lean();

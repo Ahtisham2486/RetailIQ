@@ -87,9 +87,10 @@ export default function Dashboard() {
           )}
 
           <section className="metric-grid" aria-label="Business metrics">
-            <Metric label="Revenue" value={money(data.kpis.revenue30)} detail={<Trend value={data.kpis.revenueChange} />} />
+            <Metric label="Revenue · 30 days" value={money(data.kpis.revenue30)} detail={<><span className="metric-note">Last 7 days: {money(data.kpis.revenue7)}</span><Trend value={data.kpis.revenueChange} /></>} />
             <Metric label="Units sold" value={fmt(data.kpis.units30)} detail={<Trend value={data.kpis.unitsChange} />} />
             <Metric label="Inventory value" value={money(data.kpis.inventoryValue)} detail={<span className="metric-note">At current cost</span>} />
+            <Metric label="Gross profit" value={money(data.kpis.grossProfit30)} detail={<span className="metric-note">{fmt(data.kpis.profitMargin30)}% margin · last 30 days</span>} />
             <Metric label="Products tracked" value={fmt(data.kpis.productCount)} detail={<span className="metric-note">{data.kpis.salesRecords30.toLocaleString()} sales records this period</span>} />
           </section>
 

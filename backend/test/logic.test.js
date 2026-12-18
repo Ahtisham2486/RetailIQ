@@ -6,6 +6,7 @@ import { computeMetrics, reorderSuggestion } from '../services/inventory.service
 import { buildForecastEvaluation } from '../services/forecastEvaluation.service.js';
 import { parseSalesCsv } from '../services/csv.service.js';
 import { parseProductsCsv } from '../services/productCsv.service.js';
+import { parseSupplierCsv } from '../services/supplierCsv.service.js';
 import { sanitizeQuestion, detectIntent, numbersAreGrounded, renderTemplate } from '../services/assistant.service.js';
 import { DEMO_PRODUCTS, generateDemoSales } from '../scripts/demo-data.js';
 import { toDay, addDays } from '../utils/helpers.js';
@@ -88,6 +89,13 @@ test('forecast evaluation uses the newest prediction per date and reports MAE/WA
 });
 
 const skus = new Map([['RICE-5', 'id1'], ['OIL-1', 'id2']]);
+test('supplier CSV accepts supplier headers and rejects invalid or duplicate SKUs', () => {
+  const csv = 'supplier_id,supplier_name,product_name,sku,barcode,category,purchase_price,selling_price,quantity,reorder_level,purchase_date\nSUP-1,Shree Store,Tea 250g,TEA-250,890111,Beverages,95,130,24,8,2026-12-01\nSUP-1,Shree Store,Tea duplicate,TEA-250,890112,Beverages,95,130,10,8,2026-12-01\nSUP-2,Local,Invalid,XX,890113,Grocery,nope,40,3,2,2026-12-02';
+  const result = parseSupplierCsv(csv);
+  assert.equal(result.valid.length, 1);
+  assert.equal(result.valid[0].sku, 'TEA-250');
+  assert.equal(result.invalid.length, 2);
+});
 test('csv: valid and invalid rows are separated with reasons', () => {
   const csv = ['date,sku,quantity,unit_price', '2026-10-01,rice-5,3,620', '2026-13-45,RICE-5,3,620',
     '2026-10-01,OIL-1,-2,150', '2026-10-01,GHOST,1,10', '2026-10-01,OIL-1,2,abc'].join('\n');
