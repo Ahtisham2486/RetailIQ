@@ -9,6 +9,7 @@ import { StockImport } from '../models/StockImport.js';
 import { StockMovement } from '../models/StockMovement.js';
 import { User } from '../models/User.js';
 import { previewStockCsv, importStockCsv } from '../controllers/supplier.controller.js';
+import { deleteProduct } from '../controllers/product.controller.js';
 import { recordSale } from '../controllers/sale.controller.js';
 import { generateForecasts } from '../services/forecast.service.js';
 
@@ -68,6 +69,24 @@ test('supplier CSV to catalog, sale stock deduction, transaction details, and ow
     await assert.rejects(recordSale({ user: owner, body: { items: [{ productId: String(product._id), quantity: 15 }] } }, response()), /Insufficient stock/);
     assert.equal((await Product.findById(product._id).lean()).stock, 14);
     assert.equal(await Sale.countDocuments({ owner: ownerId }), 1);
+
+    const foreignSale = await Sale.create({
+      owner: otherOwnerId,
+      product: product._id,
+      sku: product.sku,
+      date: new Date(),
+      quantity: 1,
+      unitPrice: 1,
+      revenue: 1,
+    });
+    const foreignForecast = await Forecast.create({
+      owner: otherOwnerId,
+      product: product._id,
+      predictions: [],
+    });
+    await deleteProduct({ user: owner, params: { id: String(product._id) } }, response());
+    assert.ok(await Sale.exists({ _id: foreignSale._id }));
+    assert.ok(await Forecast.exists({ _id: foreignForecast._id }));
   } finally {
     if (ownerId || otherOwnerId) {
       const owners = [ownerId, otherOwnerId].filter(Boolean);

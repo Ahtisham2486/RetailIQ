@@ -36,11 +36,10 @@ export function normalizeMongoUri(uri) {
 }
 
 export async function connectDB() {
-  const uri = normalizeMongoUri(process.env.MONGO_URI);
+  const uri = normalizeMongoUri(process.env.MONGO_URI?.trim());
   if (!uri) {
-    console.error('MONGO_URI is missing in .env');
-    process.exit(1);
+    throw new Error('MONGO_URI is required');
   }
-  await mongoose.connect(uri);
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
   console.log('MongoDB connected');
 }

@@ -1,6 +1,7 @@
 // Tests that need NO database: they stop before any query runs.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { errorHandler } from '../middleware/errorHandler.js';
 
 process.env.JWT_SECRET = 'test-secret';
 process.env.NODE_ENV = 'production';
@@ -33,6 +34,27 @@ test('health returns 200', async () => {
   const r = await call('/api/health');
   assert.equal(r.status, 200);
   assert.equal(r.body.success, true);
+});
+test('database connection errors return a retryable service-unavailable response', () => {
+  const previousError = console.error;
+  console.error = () => {};
+  const response = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  try {
+    errorHandler(
+      { name: 'MongooseError', message: 'Operation products.find() buffering timed out after 10000ms' },
+      { requestId: 'test-request', method: 'GET', path: '/api/products' },
+      response,
+      () => {},
+    );
+    assert.equal(response.statusCode, 503);
+    assert.equal(response.body.code, 'DATABASE_UNAVAILABLE');
+  } finally {
+    console.error = previousError;
+  }
 });
 test('CSRF challenge is random and set as a protected cookie', async () => {
   const first = await fetch(base + '/api/auth/csrf');

@@ -124,7 +124,10 @@ export const deleteProduct = async (req, res) => {
     throw new AppError('This product has an open purchase order and cannot be deleted.', 409, 'PRODUCT_IN_USE');
   }
   await product.deleteOne();
-  await Promise.all([Sale.deleteMany({ product: product._id }), Forecast.deleteMany({ product: product._id })]);
+  await Promise.all([
+    Sale.deleteMany({ owner: req.user._id, product: product._id }),
+    Forecast.deleteMany({ owner: req.user._id, product: product._id }),
+  ]);
   res.json({ success: true, data: { deleted: true } });
 };
 

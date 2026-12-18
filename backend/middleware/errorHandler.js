@@ -28,6 +28,13 @@ export const errorHandler = (err, req, res, next) => {
     statusCode = 413;
     code = 'PAYLOAD_TOO_LARGE';
     message = 'Request is too large';
+  } else if (
+    err.name?.startsWith('Mongo') ||
+    (err.name === 'MongooseError' && /buffering timed out/i.test(err.message))
+  ) {
+    statusCode = 503;
+    code = 'DATABASE_UNAVAILABLE';
+    message = 'The database is temporarily unavailable. Please try again.';
   }
 
   const logEntry = {

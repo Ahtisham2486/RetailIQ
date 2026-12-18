@@ -1,13 +1,14 @@
 # RetailIQ Engineering Audit
 
-**Audit date:** 2026-12-17  
+**Audit date:** 2026-12-18
+
 **Production change:** `c51333f` — Require internal key for forecast requests
 
 ## Executive assessment
 
-RetailIQ is a working full-stack application with a React/Vite frontend, an Express/Mongoose API, MongoDB persistence, and a FastAPI forecasting/video service. The application has owner-scoped records, cookie-based authentication with CSRF checks, health endpoints, and CI coverage for backend tests, ML tests, frontend builds, Docker builds, secret-pattern scanning, and optional live browser checks.
+RetailIQ's source builds as three Docker services and the local backend, ML, and frontend checks pass. A product-deletion cascade was also tightened to scope related sales and forecasts by owner. However, the deployed services could not be reached during this audit: the API, ML, and frontend health URLs returned 502 through the web probe and closed connections through a second probe. This confirms a current availability problem from this environment, but does not identify whether the cause is a failed deploy, missing Render configuration, an Atlas connection issue, or an external networking problem.
 
-The most significant issue found in this pass was a fail-open authentication rule on the public ML forecast endpoint: if `INTERNAL_API_KEY` was missing, forecast calls were accepted. Forecast now fails closed and uses constant-time key comparison. The fix was deployed and verified on Render.
+The previously fixed public ML forecast authentication issue remains fail-closed and uses constant-time key comparison. Render runtime logs and environment-variable presence are not available in this repository, so the exact cause of the current deployment outage cannot be asserted without those records.
 
 ## Prioritized findings and actions
 
@@ -15,11 +16,15 @@ The most significant issue found in this pass was a fail-open authentication rul
 
 **Impact:** A publicly reachable ML service exposed forecast computation to arbitrary callers whenever the internal key was absent. This differed from the video endpoints, which already failed closed.
 
-**Resolution:** The forecast handler now rejects calls when the configured key or request key is missing, and compares the two with `hmac.compare_digest`. Tests cover the unset-key, wrong-key, and valid-key cases. Deployed and verified against the public service.
+**Resolution:** The forecast handler now rejects calls when the configured key or request key is missing, and compares the two with `hmac.compare_digest`. Tests cover the unset-key, wrong-key, and valid-key cases. The prior audit recorded this fix as deployed and verified; it was not rechecked against the public service during this pass.
 
-### P2 — Production service configuration and access
+### P1 — Deployed service availability could not be verified
 
-The Render topology is configured for a frontend, API, and ML service. Live checks confirmed all three respond successfully; API detail health reported MongoDB and ML connected. A protected API route returned 401 without a session. Credentialed login, writes, and authenticated workflows were not exercised because no demo account credentials were available in this environment.
+The Render topology declares a frontend, API, and ML service. On 2026-12-18, requests to the configured API health endpoint, ML `/health`, and frontend `/healthz` failed (502 from the web probe; connection closed from a second probe). User-provided frontend Nginx access logs show `/` and the CSS asset returning 200 while `/api/auth/me`, `/api/auth/providers`, and `/api/auth/csrf` return 502 around 17:37 UTC. This narrows the failing path to the API upstream; those access logs do not reveal whether the upstream is unreachable, the API process is down, or the API is returning an invalid response. The prior audit dated 2026-12-17 recorded successful live checks, but that status was not reproducible during this pass.
+
+The API requires `JWT_SECRET` and `MONGO_URI`. It now binds the HTTP port before connecting to MongoDB and retries transient connection failures with capped exponential backoff; database-operation errors return 503 while the database is unavailable. Missing required configuration remains a fatal startup error. `render.yaml` marks `MONGO_URI` and both copies of `INTERNAL_API_KEY` as manually configured (`sync: false`). The API and ML keys must match for forecast/video operations. The API's current ML health check tests only HTTP reachability, not that the internal key matches, so a connected ML health status alone does not establish that protected ML operations work.
+
+API startup logs, frontend Nginx upstream-error logs, deploy events, and current environment-variable presence checks were not available. The exact crash cause remains unconfirmed.
 
 ### P2 — Distributed limits and operational telemetry
 
@@ -44,24 +49,23 @@ The Playwright suite checks public login/register routes and protected-route beh
 
 ## Verification performed
 
-- Backend `npm test`: 41 passed, 1 skipped, 0 failed.
-- ML `pytest -q tests`: 14 passed; one Starlette/httpx deprecation warning.
+- Backend `npm test`: 48 passed, 0 skipped, 0 failed, including MongoDB-backed integration scenarios against a temporary local database and a startup retry check with MongoDB unavailable.
+- ML `pytest -q tests`: 15 passed; one Starlette/httpx deprecation warning.
 - Frontend `npm run build`: passed.
-- Playwright `npm run test:e2e`: 2 passed, 2 skipped (live demo credentials not configured).
-- Production frontend: HTTP 200.
-- Production API health: HTTP 200; database connected.
-- Production API detailed health: HTTP 200; database and ML connected.
-- Protected production API route without a session: HTTP 401.
-- Production ML `/health`: HTTP 200.
-- Production ML `/forecast` without the internal key after deployment: HTTP 401.
+- Playwright `npm run test:e2e`: 3 passed, 2 skipped (live demo credentials not configured).
+- Docker builds for the backend, frontend, and ML images: passed.
+- Docker Compose local stack: rebuilt successfully; frontend, API, database, and ML health checks passed.
+- Live health probes for API `/api/health` and `/api/health/details`, ML `/health`, and frontend `/healthz`: unavailable from this environment (502 / connection closed).
+- The product-deletion owner-isolation regression case passed against the temporary local database. The ML integration URL was isolated to a closed local port to exercise the documented forecast fallback.
 
 ## Remaining work
 
-1. Configure dedicated demo credentials to exercise authenticated browser workflows in CI.
-2. Add shared rate-limit storage before running multiple API replicas.
-3. Add centralized metrics, alert delivery checks, and a documented incident response path.
-4. Exercise authenticated CRUD, imports, purchase receiving, and video flows in a staging environment with disposable data.
-5. Validate backup restoration and MongoDB recovery procedures.
+1. Deploy the startup-resilience fix, then inspect `retialiq-api` startup logs and frontend Nginx error logs around 2026-12-18 17:37 UTC. Confirm `MONGO_URI` is set and Atlas allows connections from Render; retries cannot correct invalid credentials or network allowlists.
+2. Verify that API `MONGO_URI` and `JWT_SECRET` are set, that Atlas permits the Render service to connect, and that API/ML `INTERNAL_API_KEY` values match. Do not share secret values.
+3. Re-run health and authenticated workflow checks once the services respond; configure dedicated demo credentials to exercise these checks in CI.
+4. Add shared rate-limit storage before running multiple API replicas.
+5. Add centralized metrics, alert delivery checks, and a documented incident response path.
+6. Validate backup restoration and MongoDB recovery procedures.
 
 ## Scores
 
@@ -72,6 +76,6 @@ The Playwright suite checks public login/register routes and protected-route beh
 | Security | 8/10 |
 | Performance | 7/10 |
 | Scalability | 7/10 |
-| Production readiness | 8/10 |
+| Production readiness | 5/10 |
 
-Scores reflect the implemented controls and checks above. Shared rate limits, comprehensive authenticated end-to-end coverage, production telemetry, and a tested recovery exercise are still needed for a stronger scalability and readiness assessment.
+Scores reflect the implemented controls and checks above. Production readiness is reduced because live health endpoints could not be reached and the outage cause is unknown. Shared rate limits, comprehensive authenticated end-to-end coverage, production telemetry, and a tested recovery exercise are also still needed for a stronger scalability and readiness assessment.
