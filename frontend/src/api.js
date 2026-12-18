@@ -1,5 +1,5 @@
 let csrfToken = null;
-const csrfRetryDelays = [1000, 2000, 4000, 8000, 15000, 20000];
+const csrfRetryDelays = [1000, 2000, 4000, 8000, 15000, 30000, 30000, 30000];
 const retryableCsrfStatuses = new Set([502, 503, 504]);
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -17,7 +17,7 @@ async function csrfChallenge() {
     } catch (error) {
       if (!(error instanceof TypeError)) throw error;
       if (attempt === csrfRetryDelays.length) {
-        throw new Error('The registration service is unavailable. Please wait a moment and try again.');
+        throw new Error('The authentication service is taking longer than expected. Please try again.');
       }
       await wait(csrfRetryDelays[attempt]);
       continue;
@@ -32,7 +32,7 @@ async function csrfChallenge() {
       throw new Error(json?.message || 'Unable to establish a secure session. Please try again.');
     }
     if (attempt === csrfRetryDelays.length) {
-      throw new Error('The registration service is unavailable. Please wait a moment and try again.');
+      throw new Error('The authentication service is taking longer than expected. Please try again.');
     }
     await wait(csrfRetryDelays[attempt]);
   }
