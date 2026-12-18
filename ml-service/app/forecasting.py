@@ -80,7 +80,9 @@ def evaluate(s):
     made from several origins inside the test window (rolling origin).
     """
     n = len(s)
-    test_days = min(14, max(7, n // 5))
+    requested_test_days = min(14, max(7, n // 5))
+    # Evaluate complete seven-day horizons so the reported window matches the scored rows.
+    test_days = max(7, (requested_test_days // EVAL_HORIZON) * EVAL_HORIZON)
     split = n - test_days
     model = fit_ridge(s, split)  # has never seen the test window
 

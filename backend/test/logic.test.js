@@ -7,6 +7,7 @@ import { buildForecastEvaluation } from '../services/forecastEvaluation.service.
 import { parseSalesCsv } from '../services/csv.service.js';
 import { parseProductsCsv } from '../services/productCsv.service.js';
 import { parseSupplierCsv } from '../services/supplierCsv.service.js';
+import { fallbackResults, validateForecastResponse } from '../services/forecast.service.js';
 import { sanitizeQuestion, detectIntent, numbersAreGrounded, renderTemplate } from '../services/assistant.service.js';
 import { DEMO_PRODUCTS, generateDemoSales } from '../scripts/demo-data.js';
 import { toDay, addDays } from '../utils/helpers.js';
@@ -86,6 +87,23 @@ test('forecast evaluation uses the newest prediction per date and reports MAE/WA
   assert.equal(result.mae, 1);
   assert.equal(result.wape, 0.1667);
   assert.deepEqual(result.points.map((point) => [point.predicted, point.actual]), [[6, 8], [4, 4]]);
+});
+
+test('forecast fallback uses recorded seven-day average and explicit future dates', () => {
+  const history = Array.from({ length: 7 }, (_, i) => ({ date: addDays(new Date('2026-10-01T00:00:00Z'), i).toISOString().slice(0, 10), qty: i + 1 }));
+  const [result] = fallbackResults([{ id: 'product-1', history }], 3, '2026-10-07');
+  assert.equal(result.chosen_model, 'moving_avg_7_fallback');
+  assert.deepEqual(result.forecast.map((point) => point.date), ['2026-10-08', '2026-10-09', '2026-10-10']);
+  assert.deepEqual(result.forecast.map((point) => point.qty), [4, 4, 4]);
+  assert.match(result.warnings[0], /not an ML forecast/);
+});
+
+test('forecast response validation rejects mismatched product IDs and dates', () => {
+  const items = [{ id: 'p1' }];
+  const response = { as_of: '2026-10-01', results: [{ id: 'p1', chosen_model: 'ridge', forecast: [{ date: '2026-10-02', qty: 2 }] }] };
+  assert.doesNotThrow(() => validateForecastResponse(response, items, 1, '2026-10-01'));
+  assert.throws(() => validateForecastResponse({ ...response, results: [{ ...response.results[0], id: 'another-owner-product' }] }, items, 1, '2026-10-01'), /invalid product/);
+  assert.throws(() => validateForecastResponse({ ...response, results: [{ ...response.results[0], forecast: [{ date: '2026-10-03', qty: 2 }] }] }, items, 1, '2026-10-01'), /invalid date/);
 });
 
 const skus = new Map([['RICE-5', 'id1'], ['OIL-1', 'id2']]);

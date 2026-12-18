@@ -448,7 +448,7 @@ Each method reports:
 - **RMSE:** square-root mean squared error, which weights larger misses more heavily.
 - **WAPE:** total absolute error divided by total actual demand; omitted when the holdout has no demand.
 
-The winner is the available method with the lowest holdout WAPE. The listed model order breaks ties in favor of the simpler baseline. Ridge is used only when it beats the best measurable baseline; otherwise RetailIQ uses the baseline and reports that choice. If the holdout has no demand to score, the service falls back to the seven-day moving average and explains why. Forecasts are decision support, not purchase orders or guaranteed sales.
+The winner is the available method with the lowest holdout WAPE. The listed model order breaks ties in favor of the simpler baseline. Ridge is used only when it beats the best measurable baseline; otherwise RetailIQ uses the baseline and reports that choice. If the holdout has no demand to score, the service falls back to the seven-day moving average and explains why. If the ML service cannot be reached or returns a server error, the backend saves an explicitly labeled seven-day average fallback for every product; client/configuration errors are returned for correction instead. Forecasts are decision support, not purchase orders or guaranteed sales.
 
 ### Practical evaluation and improvement path
 

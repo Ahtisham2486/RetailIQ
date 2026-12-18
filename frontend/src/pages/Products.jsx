@@ -21,6 +21,7 @@ export default function Products() {
   const [sort, setSort] = useState('name');
   const [form, setForm] = useState(EMPTY);
   const [editing, setEditing] = useState(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [error, setError] = useState('');
   const [importMessage, setImportMessage] = useState('');
   const [importing, setImporting] = useState(false);
@@ -134,13 +135,15 @@ export default function Products() {
   const onSubmit = async (event) => {
     event.preventDefault();
     setError('');
-    const body = { ...form };
+    const generatedSku = form.name.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '') || `ITEM-${Date.now()}`;
+    const body = { ...form, sku: editing ? form.sku : (form.sku.trim() || generatedSku) };
     NUMBERS.forEach((key) => { body[key] = form[key] === '' ? undefined : Number(form[key]); });
     if (editing) delete body.stock;
     try {
       await api(editing ? `/products/${editing}` : '/products', { method: editing ? 'PUT' : 'POST', body });
       setForm(EMPTY);
       setEditing(null);
+      setFormOpen(false);
       await reload();
     } catch (requestError) {
       setError(requestError.message);
@@ -149,6 +152,7 @@ export default function Products() {
 
   const edit = (product) => {
     setEditing(product._id);
+    setFormOpen(true);
     setForm({ ...EMPTY, ...product, barcode: product.barcode ?? '' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -156,6 +160,7 @@ export default function Products() {
   const beginAdd = (barcode = '') => {
     setEditing(null);
     setForm({ ...EMPTY, barcode });
+    setFormOpen(true);
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -208,21 +213,25 @@ export default function Products() {
     <>
       <section className="ops-page-heading">
         <div>
-          <span className="eyebrow">CATALOG / FAST ITEM LOOKUP</span>
+          <span className="eyebrow">YOUR STORE PRODUCTS</span>
           <h1>Product catalog</h1>
-          <p>Find products by name, SKU, or barcode. Connect an inexpensive USB/Bluetooth scanner like a keyboard, or use a supported phone camera.</p>
+          <p>Manage products, check stock, and add items received from suppliers.</p>
         </div>
         <div className="ops-heading-actions">
-          <button type="button" className="ghost" onClick={exportFile}>Export catalog</button>
-          <label className="file-button">{importing ? 'Importing…' : 'Import catalog CSV'}
-            <input type="file" accept=".csv,text/csv" disabled={importing} onChange={importFile} />
-          </label>
+          <button type="button" onClick={() => beginAdd()}>+ Add product</button>
+          <Link className="button-link" to="/inventory#supplier-import">Import supplier CSV</Link>
+          <details className="catalog-more-tools"><summary>More CSV tools</summary><div>
+            <button type="button" className="ghost" onClick={exportFile}>Export catalog</button>
+            <label className="file-button">{importing ? 'Importing…' : 'Import product list'}
+              <input type="file" accept=".csv,text/csv" disabled={importing} onChange={importFile} />
+            </label>
+          </div></details>
         </div>
       </section>
 
       <section className="catalog-search card" aria-label="Find a product">
         <div className="catalog-search-copy">
-          <strong>Scan or search</strong>
+          <strong>Find a product</strong>
           <span>A scanner types the barcode here; press Enter to find the matching item.</span>
         </div>
         <form className="catalog-search-form" onSubmit={(event) => { event.preventDefault(); searchCatalog(); }}>
@@ -274,7 +283,7 @@ export default function Products() {
             {search
               ? <><strong>No product found for “{search}”.</strong><span>Check the code, or add it to the catalog so future scans resolve immediately.</span>
                 {search.length <= 128 && <button type="button" onClick={() => beginAdd(search)}>Add as new product</button>}</>
-              : <><strong>Your catalog is ready to build.</strong><span>Add products manually, scan them when adding barcodes, or import your current list from CSV.</span>
+              : <><strong>Your product list is empty.</strong><span>Add a product or import supplier stock to get started.</span>
                 <button type="button" onClick={() => beginAdd()}>Add first product</button></>}
           </div>
         )}
@@ -309,27 +318,29 @@ export default function Products() {
         )}
       </State>
 
-      <form ref={formRef} onSubmit={onSubmit} className="card formgrid catalog-product-form">
+      {formOpen && <form ref={formRef} onSubmit={onSubmit} className="card formgrid catalog-product-form">
         <div className="catalog-form-heading"><div><span className="eyebrow">PRODUCT MASTER</span><h2>{editing ? 'Edit product details' : 'Add a product'}</h2></div>
-          <span className="small muted">Opening quantity is recorded in the stock ledger</span></div>
+          <span className="small muted">Enter the basics. A product code is created automatically if you leave it blank.</span></div>
         <label>Product name<input name="name" value={form.name} onChange={onChange} required /></label>
-        <label>SKU / internal code<input name="sku" value={form.sku} onChange={onChange} required disabled={Boolean(editing)} /></label>
-        <label>Barcode (UPC / EAN / QR)<input name="barcode" inputMode="text" autoComplete="off" value={form.barcode} onChange={onChange} placeholder="Scan here or type code" /></label>
-        <label>Category<input name="category" value={form.category} onChange={onChange} /></label>
+        <label>Product code (SKU)<input name="sku" value={form.sku} onChange={onChange} placeholder="Optional; generated from the product name" disabled={Boolean(editing)} /></label>
         <label>Selling price<input name="price" type="number" min="0" step="any" value={form.price} onChange={onChange} required /></label>
-        <label>Unit cost<input name="cost" type="number" min="0" step="any" value={form.cost} onChange={onChange} /></label>
         {editing
           ? <p className="small muted">On-hand stock: <strong>{fmt(form.stock)}</strong>. Use Inventory for reason-coded stock changes.</p>
-          : <label>Opening quantity<input name="stock" type="number" min="0" step="1" value={form.stock} onChange={onChange} /></label>}
-        <label>Minimum stock alert<input name="minStock" type="number" min="0" step="1" value={form.minStock} onChange={onChange} /></label>
-        <label>Supplier lead time (days)<input name="leadTimeDays" type="number" min="1" step="1" value={form.leadTimeDays} onChange={onChange} /></label>
+          : <label>Quantity in stock<input name="stock" type="number" min="0" step="1" value={form.stock} onChange={onChange} /></label>}
+        <details className="catalog-advanced"><summary>Optional product details</summary><div className="formgrid">
+          <label>Barcode<input name="barcode" inputMode="text" autoComplete="off" value={form.barcode} onChange={onChange} placeholder="Scan or type barcode" /></label>
+          <label>Category<input name="category" value={form.category} onChange={onChange} /></label>
+          <label>Unit cost<input name="cost" type="number" min="0" step="any" value={form.cost} onChange={onChange} /></label>
+          <label>Low-stock alert quantity<input name="minStock" type="number" min="0" step="1" value={form.minStock} onChange={onChange} /></label>
+          <label>Supplier lead time (days)<input name="leadTimeDays" type="number" min="1" step="1" value={form.leadTimeDays} onChange={onChange} /></label>
+        </div></details>
         <div className="actions">
           <button>{editing ? 'Save product details' : 'Add product'}</button>
-          {editing && <button type="button" className="ghost" onClick={() => { setEditing(null); setForm(EMPTY); }}>Cancel</button>}
+          <button type="button" className="ghost" onClick={() => { setEditing(null); setForm(EMPTY); setFormOpen(false); }}>Cancel</button>
           <Link className="catalog-inventory-link" to="/inventory">Manage stock and adjustments</Link>
         </div>
         {error && <p className="error" role="alert">{error}</p>}
-      </form>
+      </form>}
       {importMessage && <p className="success-note" role="status">{importMessage}</p>}
       <p className="small muted catalog-csv-help">Catalog CSV columns: <code>name,sku,price</code> required; <code>barcode,category,cost,stock,min_stock,lead_time_days</code> optional. Existing SKUs and barcodes are rejected by row.</p>
     </>

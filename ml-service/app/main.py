@@ -1,11 +1,12 @@
 import os
+from datetime import date
 from threading import BoundedSemaphore
 from hmac import compare_digest
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from app.forecasting import forecast_product
 from app.video_analytics import (
     analyze_video,
@@ -22,20 +23,30 @@ ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi"}
 
 
 class Point(BaseModel):
-    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    date: date
     qty: float = Field(ge=0)
 
 
 class Item(BaseModel):
-    id: str
-    name: str
+    id: str = Field(min_length=1, max_length=100)
+    name: str = Field(min_length=1, max_length=200)
     history: list[Point] = Field(min_length=1, max_length=2000)
 
 
 class ForecastRequest(BaseModel):
     horizon: int = Field(7, ge=1, le=30)
-    as_of: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
-    products: list[Item] = Field(max_length=50)
+    as_of: date
+    products: list[Item] = Field(min_length=1, max_length=50)
+
+    @model_validator(mode="after")
+    def validate_daily_history(self):
+        for product in self.products:
+            dates = [point.date for point in product.history]
+            if len(dates) != len(set(dates)):
+                raise ValueError(f"Product {product.id} has duplicate daily history dates.")
+            if any(day > self.as_of for day in dates):
+                raise ValueError(f"Product {product.id} has sales dates after as_of.")
+        return self
 
 
 class LiveRequest(BaseModel):

@@ -4,7 +4,7 @@ import { useAuth } from '../AuthContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 
 const links = [
-  ['/', 'Dashboard', '01'], ['/products', 'Products', '02'], ['/sales', 'Sales import', '03'],
+  ['/', 'Dashboard', '01'], ['/products', 'Products', '02'], ['/sales', 'Sales', '03'],
   ['/inventory', 'Inventory', '04'], ['/purchasing', 'Purchasing', '05'], ['/forecast', 'Forecast', '06'],
   ['/assistant', 'Assistant', '07'], ['/video', 'Video analytics', '08'],
 ];
@@ -49,7 +49,7 @@ export default function Layout() {
       <header className="topbar">
         <Link className="app-brand" to="/">
           <span className="brand-mark">R</span>
-          <span><strong>Retialiq</strong><small>STORE INTELLIGENCE</small></span>
+          <span><strong>RetailIQ</strong><small>STORE INTELLIGENCE</small></span>
         </Link>
         <nav aria-label="Main navigation">
           {links.map(([to, label, code]) => (

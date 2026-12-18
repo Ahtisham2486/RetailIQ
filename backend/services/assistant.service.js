@@ -94,10 +94,12 @@ export async function buildFacts(owner, intent, days = 30) {
       data.categories.forEach((c) => facts.push(fact(`${c.name}: revenue, last ${days} days`, c.revenue, 'CALCULATED')));
     }
   } else if (intent === 'forecast') {
-    const docs = await Forecast.find({ owner }).populate('product', 'name').lean();
-    data.items = docs.map((d) => ({ name: d.product?.name ?? 'Unknown', daily: round(mean(d.predictions.map((p) => p.quantity)), 1), model: d.chosenModel }))
+    const docs = await Forecast.find({ owner }).sort({ createdAt: -1, _id: -1 }).populate('product', 'name').lean();
+    const latestByProduct = new Map();
+    for (const doc of docs) if (doc.product && !latestByProduct.has(String(doc.product._id))) latestByProduct.set(String(doc.product._id), doc);
+    data.items = [...latestByProduct.values()].map((d) => ({ name: d.product.name, daily: round(mean(d.predictions.map((p) => p.quantity)), 1), model: d.chosenModel, warning: d.warnings?.[0] ?? null }))
       .sort((a, b) => b.daily - a.daily).slice(0, 5);
-    data.items.forEach((i) => facts.push(fact(`${i.name}: estimated daily demand`, i.daily, 'ML_PREDICTION')));
+    data.items.forEach((i) => facts.push(fact(`${i.name}: estimated daily demand using ${i.model}${i.warning ? `; ${i.warning}` : ''}`, i.daily, 'ML_PREDICTION')));
   }
   return { facts, data, asOf };
 }
@@ -125,7 +127,7 @@ export function renderTemplate(intent, data, days = 30) {
   }
   if (intent === 'forecast') {
     if (!data.items.length) return 'No forecasts yet. Open the Forecast page and generate them first.';
-    return ['• Estimated daily demand (ML estimate, may be wrong):', ...data.items.map((i) => `• ${i.name}: about ${i.daily} units/day.`)].join('\n');
+    return ['• Estimated daily demand (estimates may be wrong):', ...data.items.map((i) => `• ${i.name}: about ${i.daily} units/day using ${i.model}${i.warning ? `; ${i.warning}` : '.'}`)].join('\n');
   }
   return ['• I can answer questions about:', '• Stock-out risk', '• Slow-moving products', '• Revenue (last 7, 30 or 90 days)', '• Top products', '• Sales by category', '• Forecasts'].join('\n');
 }

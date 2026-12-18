@@ -565,7 +565,9 @@ body { background-color:#0b1219; background-image:linear-gradient(rgba(67,209,19
 
 /* ---- accessible workspace theme and interaction states ---- */
 body { background-color:var(--app-bg); color:var(--app-text); }
-.page { color:var(--app-text); --ink:var(--app-text); --muted:var(--app-text-muted); --line:var(--app-border); --teal:var(--app-accent); }
+.page { color:var(--app-text); --ink:var(--app-text); --muted:var(--app-text-muted); --line:var(--app-border); --teal:var(--app-accent-strong); }
+.page .button-link,.page .file-button { color:#fff; background:var(--app-accent-strong); }
+.page .scanner-message { color:var(--app-accent); }
 .page :where(p,li,td,label,summary) { line-height:1.55; }
 .page .muted,.page .small,.page .eyebrow,.page th,.page .metric-label,.page .metric-note,
 .page .chart-empty,.page .table-subtitle,.page .pager,.page .assistant-answer-heading,
@@ -585,6 +587,7 @@ body { background-color:var(--app-bg); color:var(--app-text); }
 .page .action-center-grid li strong,.page .catalog-list-heading strong { color:var(--app-text); }
 .page table th,.page .catalog-table th { color:#d0dce0; background:var(--app-surface-raised); border-color:var(--app-border); }
 .page table td { color:#e1eaed; border-color:#334752; }
+.page tr.selected td { color:var(--app-text); background:#203640; }
 .page input,.page select,.page textarea { color:var(--app-text); background:var(--app-control); border-color:var(--app-border); }
 .page input::placeholder,.page textarea::placeholder { color:#a5b8bf; opacity:1; }
 .page select option { color:var(--app-text); background:var(--app-control); }
@@ -651,6 +654,13 @@ body { background-color:var(--app-bg); color:var(--app-text); }
 .auth-card input,.google-button { font-size:14px; }
 .google-signin p,.demo-access small { font-size:11px; }
 .auth-security { color:#566c75; }
+.catalog-more-tools { align-self:center; color:var(--app-text-secondary); font-size:12px; }
+.catalog-more-tools summary,.catalog-advanced summary { padding:8px 10px; border:1px solid var(--app-border); border-radius:7px; cursor:pointer; font-weight:650; }
+.catalog-more-tools[open] > div { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.catalog-advanced { grid-column:1 / -1; margin:4px 0; }
+.catalog-advanced > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; padding:14px 0 4px; }
+.catalog-product-form .catalog-advanced label { min-width:0; }
+.catalog-product-form .catalog-form-heading { margin-bottom:4px; }
 @media (max-width:760px) {
   .page { padding:20px 16px 32px; }
   .topbar nav { padding-bottom:4px; }

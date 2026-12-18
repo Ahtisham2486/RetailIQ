@@ -44,7 +44,7 @@ export default function Inventory() {
         <div><span className="eyebrow">STOCK CONTROL / REPLENISHMENT SIGNALS</span><h1>Inventory</h1>
           <p>Adjust on-hand quantities with an audit reason, and track every opening, receipt and correction in the movement ledger.</p></div>
       </section>
-      <section className="dashboard-panel">
+      <section id="supplier-import" className="dashboard-panel">
         <div className="panel-heading"><div><span className="eyebrow">SUPPLIER STOCK RECEIPT</span><h2>Import supplier CSV</h2></div><a href="/sample-data/supplier_inventory.csv" download>Sample dataset</a></div>
         <p className="small muted">Required columns: product_name, sku, purchase_price, selling_price, quantity. Optional: barcode, category, supplier, date, reorder_level. Existing SKU/barcode receives stock; unmatched products are created.</p>
         <input type="file" accept=".csv,text/csv" disabled={stockBusy} onChange={stockFile} />

@@ -28,6 +28,10 @@ export const list = async (req, res) => {
       productId: d.product._id, name: d.product.name, sku: d.product.sku,
       chosenModel: d.chosenModel, mlBeatsBaseline: d.mlBeatsBaseline, warnings: d.warnings,
       ridgeWape: m.ridge?.wape ?? null, bestBaselineWape: baselineWapes.length ? Math.min(...baselineWapes) : null,
+      chosenWape: m[d.chosenModel]?.wape ?? null,
+      historyDays: d.trainDays === null || d.trainDays === undefined ? null : d.trainDays + (d.testDays ?? 0),
+      forecastStart: d.predictions[0]?.date ?? null,
+      forecastEnd: d.predictions.at(-1)?.date ?? null,
       avgDaily: round(mean(d.predictions.map((p) => p.quantity)), 1), horizonDays: d.horizonDays, createdAt: d.createdAt,
     };
   });

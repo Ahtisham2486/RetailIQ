@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
 import { State, Badge, fmt } from '../components/Ui.jsx';
 
-const NAMES = { naive: 'Naive (last value)', moving_avg_7: '7-day average', seasonal_naive: 'Same weekday last week', ridge: 'ML model (Ridge)' };
+const NAMES = { naive: 'Last day baseline', moving_avg_7: '7-day average baseline', seasonal_naive: 'Same weekday baseline', ridge: 'ML model (Ridge)', moving_avg_7_fallback: '7-day average fallback' };
 const pct = (x) => (x === null || x === undefined ? '-' : `${(x * 100).toFixed(1)}%`);
 
 export default function Forecast() {
@@ -54,17 +54,19 @@ export default function Forecast() {
         {list.data && (list.data.length === 0 ? <p className="muted">No forecasts yet. Import sales, then click Generate.</p> : (
           <div className="card">
             <table>
-              <thead><tr><th>Product</th><th>Chosen model</th><th>Error: ML</th><th>Error: best baseline</th><th>Estimated per day</th><th /></tr></thead>
+              <thead><tr><th>Product</th><th>Method used</th><th>Holdout WAPE</th><th>Forecast dates</th><th>Estimated units / day</th><th /></tr></thead>
               <tbody>{list.data.map((r) => (
                 <tr key={r.productId} className={selected === r.productId ? 'selected' : ''}>
                   <td>{r.name}</td>
-                  <td>{NAMES[r.chosenModel]} {r.mlBeatsBaseline === true && <Badge kind="good">ML wins</Badge>}</td>
-                  <td>{pct(r.ridgeWape)}</td><td>{pct(r.bestBaselineWape)}</td><td>{fmt(r.avgDaily)}</td>
+                  <td>{NAMES[r.chosenModel] ?? r.chosenModel}{r.mlBeatsBaseline === true && <span className="table-subtitle">ML improved on the baseline</span>}{r.warnings?.map((warning) => <span className="table-subtitle warntext" key={warning}>{warning}</span>)}</td>
+                  <td>{r.chosenWape === null || r.chosenWape === undefined ? 'Not scored' : pct(r.chosenWape)}</td>
+                  <td>{r.forecastStart ?? '—'}{r.forecastEnd && r.forecastEnd !== r.forecastStart ? ` to ${r.forecastEnd}` : ''}</td>
+                  <td>{fmt(r.avgDaily)}</td>
                   <td className="right"><button className="link" onClick={() => setSelected(r.productId)}>View</button></td>
                 </tr>
               ))}</tbody>
             </table>
-            <p className="small muted">Error = WAPE on the most recent days (lower is better). Where the ML model does not beat a baseline, the baseline is used.</p>
+            <p className="small muted">Holdout WAPE is historical forecast error on days withheld from training; it is a reliability signal, not a confidence interval or guarantee. “Not scored” means a fallback or insufficient test data was used.</p>
           </div>
         ))}
       </State>
@@ -117,6 +119,7 @@ export default function Forecast() {
           {detail.data && (
             <div className="card">
               <h3>{detail.data.product.name}: last 60 days and estimated demand</h3>
+              <p className="small muted">Forecast period: {detail.data.forecast.predictions[0]?.date ?? '—'} to {detail.data.forecast.predictions.at(-1)?.date ?? '—'} · based on sales through {String(detail.data.forecast.asOf).slice(0, 10)} · method: {NAMES[detail.data.forecast.chosenModel] ?? detail.data.forecast.chosenModel}</p>
               <div style={{ height: 280 }}>
                 <ResponsiveContainer>
                   <LineChart data={chart}>

@@ -9,13 +9,22 @@ const dashboard = {
 };
 
 test('workspace pages render with readable themed controls on desktop and mobile', async ({ page }) => {
+  let catalog = [];
+  let createdProduct = null;
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api', '');
     let data = [];
     if (path === '/auth/me') data = { name: 'Readability Check', csrfToken: 'test-csrf' };
     else if (path === '/health/details') data = { status: 'ok', database: 'connected', ml: { status: 'ok' } };
     else if (path === '/dashboard') data = dashboard;
-    else if (path === '/products' || path === '/sales' || path === '/sales/imports' || path === '/purchase-orders' || path === '/inventory/movements') {
+    else if (path === '/products' && route.request().method() === 'POST') {
+      const body = route.request().postDataJSON();
+      createdProduct = { _id: 'product-created', ...body, minStock: body.minStock ?? 0, leadTimeDays: body.leadTimeDays ?? 7 };
+      catalog = [createdProduct];
+      data = createdProduct;
+    } else if (path === '/products') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: catalog, page: 1, limit: 100, total: catalog.length }) }); return;
+    } else if (path === '/sales' || path === '/sales/imports' || path === '/purchase-orders' || path === '/inventory/movements') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, ...emptyPage }) }); return;
     } else if (path === '/inventory/risks' || path === '/inventory/slow-moving') data = { asOf: '2026-12-18', totalValueTied: 0, items: [] };
     else if (path === '/forecasts/evaluation') data = { asOf: '2026-12-18', products: [] };
@@ -45,7 +54,7 @@ test('workspace pages render with readable themed controls on desktop and mobile
     };
     const pairs = [
       ['--app-text', '--app-surface'], ['--app-text-secondary', '--app-surface'], ['--app-text-muted', '--app-surface'],
-      ['--app-accent', '--app-surface'], ['--chart-axis', '--app-surface'], ['#ffffff', '--teal'],
+      ['--app-accent', '--app-surface'], ['--chart-axis', '--app-surface'], ['#ffffff', '--teal'], ['#ffffff', '--app-accent-strong'],
       ['--app-positive', '--app-surface'], ['--app-negative', '--app-surface'], ['--app-warning', '--app-surface'],
     ];
     return pairs.map(([foreground, background]) => {
@@ -70,5 +79,15 @@ test('workspace pages render with readable themed controls on desktop and mobile
     }));
     expect(overflow.hasOverflow, `Horizontal page overflow at ${path}: ${JSON.stringify({ nav: overflow.nav, elements: overflow.elements })}`).toBe(false);
   }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/products');
+  await page.getByRole('button', { name: /add product/i }).first().click();
+  await page.getByLabel('Product name', { exact: true }).fill('Test Coffee 250g');
+  await page.getByLabel('Selling price').fill('145');
+  await page.getByLabel('Quantity in stock').fill('12');
+  await page.locator('form.catalog-product-form').getByRole('button', { name: 'Add product' }).click();
+  await expect.poll(() => createdProduct?.sku).toBe('TEST-COFFEE-250G');
+  expect(createdProduct.price).toBe(145);
+  expect(createdProduct.stock).toBe(12);
   expect(errors).toEqual([]);
 });

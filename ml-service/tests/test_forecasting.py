@@ -32,6 +32,7 @@ def test_split_is_time_based_and_complete():
     s = build_series(history, as_of)
     metrics, split, test_days = evaluate(s)
     assert split + test_days == len(s)          # test window is the LAST days
+    assert test_days in (7, 14)
     assert split < len(s)                       # training ends before testing starts
 
 
@@ -73,6 +74,18 @@ def test_api_forecast_and_internal_key(monkeypatch):
 def test_api_rejects_bad_input():
     client = TestClient(app)
     assert client.post("/forecast", json={"horizon": 99, "as_of": "2026-01-01", "products": []}).status_code == 422
+
+
+def test_api_rejects_impossible_dates_duplicate_days_and_future_sales():
+    client = TestClient(app)
+    headers = {"x-internal-key": "test"}
+    history, as_of = make_history(days=2)
+    invalid_date = {"horizon": 2, "as_of": as_of, "products": [{"id": "p1", "name": "Rice", "history": [{"date": "2026-02-30", "qty": 1}]}]}
+    assert client.post("/forecast", json=invalid_date, headers=headers).status_code == 422
+    duplicate = {"horizon": 2, "as_of": as_of, "products": [{"id": "p1", "name": "Rice", "history": [history[0], history[0]]}]}
+    assert client.post("/forecast", json=duplicate, headers=headers).status_code == 422
+    future = {"horizon": 2, "as_of": history[0]["date"], "products": [{"id": "p1", "name": "Rice", "history": history}]}
+    assert client.post("/forecast", json=future, headers=headers).status_code == 422
 
 
 def test_product_with_no_recent_sales_is_handled():
