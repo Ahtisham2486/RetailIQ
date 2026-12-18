@@ -57,6 +57,10 @@ export async function apiRaw(path, { method = 'GET', body } = {}) {
   const json = await res.json().catch(() => null);
 
   if (!res.ok || !json?.success) {
+    if (res.status === 401 && !path.startsWith('/auth/')) {
+      window.sessionStorage.setItem('retailiq_session_expired', 'true');
+      window.dispatchEvent(new Event('retailiq:session-expired'));
+    }
     const error = new Error(json?.message || 'Request failed');
     error.status = res.status;
     error.code = json?.code;

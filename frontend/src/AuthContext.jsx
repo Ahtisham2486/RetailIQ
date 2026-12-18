@@ -9,6 +9,11 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const onSessionExpired = () => {
+      setCsrfToken(null);
+      setUser(null);
+    };
+    window.addEventListener('retailiq:session-expired', onSessionExpired);
     api('/auth/me')
       .then((data) => {
         setUser(data);
@@ -16,6 +21,7 @@ export function AuthProvider({ children }) {
       })
       .catch(() => setCsrfToken(null))
       .finally(() => setLoading(false));
+    return () => window.removeEventListener('retailiq:session-expired', onSessionExpired);
   }, []);
 
   const login = async (email, password) => {

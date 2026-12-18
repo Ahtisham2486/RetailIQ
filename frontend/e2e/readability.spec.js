@@ -11,6 +11,7 @@ const dashboard = {
 test('workspace pages render with readable themed controls on desktop and mobile', async ({ page }) => {
   let catalog = [];
   let createdProduct = null;
+  let expireForecastRequest = false;
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api', '');
     let data = [];
@@ -22,6 +23,8 @@ test('workspace pages render with readable themed controls on desktop and mobile
       createdProduct = { _id: 'product-created', ...body, minStock: body.minStock ?? 0, leadTimeDays: body.leadTimeDays ?? 7 };
       catalog = [createdProduct];
       data = createdProduct;
+    } else if (path === '/forecasts/generate' && expireForecastRequest) {
+      await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ success: false, message: 'Invalid or expired token', code: 'UNAUTHORIZED' }) }); return;
     } else if (path === '/products') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: catalog, page: 1, limit: 100, total: catalog.length }) }); return;
     } else if (path === '/sales' || path === '/sales/imports' || path === '/purchase-orders' || path === '/inventory/movements') {
@@ -89,5 +92,10 @@ test('workspace pages render with readable themed controls on desktop and mobile
   await expect.poll(() => createdProduct?.sku).toBe('TEST-COFFEE-250G');
   expect(createdProduct.price).toBe(145);
   expect(createdProduct.stock).toBe(12);
+  expireForecastRequest = true;
+  await page.goto('/forecast');
+  await page.getByRole('button', { name: 'Generate forecasts' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('alert')).toHaveText('Your session expired. Sign in again to continue.');
   expect(errors).toEqual([]);
 });

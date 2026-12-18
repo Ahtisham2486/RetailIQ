@@ -21,6 +21,10 @@ export default function Login() {
   useEffect(() => {
     const oauthResult = searchParams.get('oauth');
     if (oauthResult && oauthMessages[oauthResult]) setError(oauthMessages[oauthResult]);
+    if (window.sessionStorage.getItem('retailiq_session_expired') === 'true') {
+      window.sessionStorage.removeItem('retailiq_session_expired');
+      setError('Your session expired. Sign in again to continue.');
+    }
   }, [searchParams]);
 
   if (user) return <Navigate to="/" replace />;
