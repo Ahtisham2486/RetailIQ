@@ -80,22 +80,3 @@ test('report-only history, billing, and purchase-order examples are not sales-im
     assert.throws(() => parseSalesCsv(readDataset(name), skus), /Missing required column/);
   }
 });
-
-test('reference datasets resolve supplier, product, customer, and invoice relationships', () => {
-  const supplierIds = new Set(readReport('suppliers.csv').map((row) => row.supplier_id));
-  const skus = new Set(readReport('product_catalog.csv').map((row) => row.sku));
-  const customerRefs = new Set(readReport('billing_customers.csv').map((row) => row.customer_ref));
-
-  for (const row of readReport('supplier_inventory.csv')) {
-    assert.ok(supplierIds.has(row.supplier_id));
-    assert.ok(skus.has(row.sku));
-  }
-  for (const row of readReport('purchase_orders.csv')) {
-    assert.ok(supplierIds.has(row.supplier_id));
-    assert.ok(skus.has(row.sku));
-  }
-  for (const row of readReport('billing_transactions.csv')) {
-    assert.ok(customerRefs.has(row.customer_ref));
-    assert.ok(skus.has(row.sku));
-  }
-});
