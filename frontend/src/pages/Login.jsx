@@ -71,14 +71,6 @@ export default function Login() {
           </div>
           <GoogleSignInButton />
           <div className="auth-divider"><span>OR CONTINUE WITH EMAIL</span></div>
-          <button
-            type="button"
-            className="demo-access"
-            onClick={() => setForm({ email: 'demo@retailiq.local', password: 'RetailIQ-Demo-2026!' })}
-          >
-            <span>Explore with demo data</span>
-            <small>demo@retailiq.local</small>
-          </button>
           <form onSubmit={onSubmit}>
             <label>Email address
               <input name="email" type="email" autoComplete="username" value={form.email} onChange={onChange} required />

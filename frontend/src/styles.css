@@ -507,10 +507,6 @@ body { background-color:#0b1219; background-image:linear-gradient(rgba(67,209,19
 .auth-card label { gap:7px; color:#314751; font-size:11px; font-weight:650; }
 .auth-card input { min-height:43px; padding:11px 12px; border-color:#dce5e8; border-radius:8px; background:#fff; font-size:13px; transition:border-color .15s,box-shadow .15s; }
 .auth-card input:focus { border-color:#48a69c; box-shadow:0 0 0 3px #48a69c1a; outline:none; }
-.demo-access { display:flex; width:100%; align-items:center; justify-content:space-between; gap:10px; margin:-2px 0 2px; padding:10px 12px; border:1px solid #cfe3df; border-radius:9px; background:#f4faf8; color:#215d60; text-align:left; box-shadow:none; }
-.demo-access span { font-size:11px; font-weight:750; }
-.demo-access small { color:#66827f; font-size:9px; }
-.demo-access:hover { border-color:#92c8c1; background:#edf7f4; }
 .password-field { display:flex; width:100%; align-items:center; border:1px solid #dce5e8; border-radius:8px; background:#fff; }
 .password-field:focus-within { border-color:#48a69c; box-shadow:0 0 0 3px #48a69c1a; }
 .password-field input { min-width:0; flex:1; border:0; box-shadow:none !important; }
@@ -644,7 +640,7 @@ body { background-color:var(--app-bg); color:var(--app-text); }
 .auth-divider { color:#526870; }
 .input-hint { color:#526870; }
 .google-button:disabled { color:#526670; border-color:#aab9be; }
-.demo-access small { color:#4f6b67; }
+
 .topbar a:focus-visible,.topbar button:focus-visible { outline:3px solid var(--app-focus); outline-offset:3px; }
 .command-search input:focus-visible { outline:2px solid var(--app-focus); outline-offset:3px; border-radius:4px; }
 .recharts-legend-item-text { color:var(--app-text-secondary) !important; }
@@ -652,7 +648,7 @@ body { background-color:var(--app-bg); color:var(--app-text); }
 .auth-feature-list small,.auth-story-content > p { color:#d0e0e3; }
 .auth-card label { font-size:13px; }
 .auth-card input,.google-button { font-size:14px; }
-.google-signin p,.demo-access small { font-size:11px; }
+.google-signin p { font-size:11px; }
 .auth-security { color:#566c75; }
 .catalog-more-tools { align-self:center; color:var(--app-text-secondary); font-size:12px; }
 .catalog-more-tools summary,.catalog-advanced summary { padding:8px 10px; border:1px solid var(--app-border); border-radius:7px; cursor:pointer; font-weight:650; }
