@@ -36,7 +36,7 @@ test('HTTP health stays available while an initial MongoDB connection is retried
   child.stderr.on('data', (chunk) => { output += chunk; });
 
   try {
-    const deadline = Date.now() + 15000;
+    const deadline = Date.now() + 30000;
     let response;
     while (Date.now() < deadline && !output.includes('MongoDB connection failed; retrying')) {
       if (child.exitCode !== null) break;

@@ -183,7 +183,7 @@ export default function Products() {
     setImporting(true);
     try {
       const result = await api('/products/import', { method: 'POST', body: { csv: await file.text() } });
-      setImportMessage(`Imported ${result.imported} of ${result.total} rows; ${result.rejected} rejected.`);
+      setImportMessage(`Created ${result.created}; updated ${result.updated}; ${result.rejected} rejected. Existing stock is unchanged by catalog imports; use Inventory to change on-hand quantities.`);
       if (result.errors?.length) setError(result.errors.slice(0, 8).map((entry) => `Row ${entry.row}: ${entry.reason}`).join(' · '));
       await reload();
     } catch (importError) {
@@ -342,7 +342,7 @@ export default function Products() {
         {error && <p className="error" role="alert">{error}</p>}
       </form>}
       {importMessage && <p className="success-note" role="status">{importMessage}</p>}
-      <p className="small muted catalog-csv-help">Catalog CSV columns: <code>name,sku,price</code> required; <code>barcode,category,cost,stock,min_stock,lead_time_days</code> optional. Existing SKUs and barcodes are rejected by row.</p>
+      <p className="small muted catalog-csv-help">Catalog CSV columns: <code>name,sku,price</code> required; <code>barcode,category,cost,stock,min_stock,lead_time_days</code> optional. Existing SKUs update product details without changing stock. Duplicate rows and barcodes assigned to another SKU are rejected; use Inventory for stock changes.</p>
     </>
   );
 }

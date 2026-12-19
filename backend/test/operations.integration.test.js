@@ -9,6 +9,7 @@ import { StockMovement } from '../models/StockMovement.js';
 import { Supplier } from '../models/Supplier.js';
 import { User } from '../models/User.js';
 import { getProducts } from '../controllers/product.controller.js';
+import { testDatabaseUri } from '../testDatabase.js';
 
 const response = () => ({
   statusCode: 200,
@@ -18,10 +19,10 @@ const response = () => ({
 });
 
 test('purchase order receipts and stock adjustments update stock and the movement ledger', {
-  skip: !process.env.MONGO_URI,
+  skip: !testDatabaseUri,
 }, async () => {
   const suffix = randomUUID();
-  await mongoose.connect(process.env.MONGO_URI);
+  await mongoose.connect(testDatabaseUri);
   let ownerId;
   try {
     await Product.init();

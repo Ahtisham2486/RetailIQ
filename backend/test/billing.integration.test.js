@@ -13,6 +13,7 @@ import { deleteProduct } from '../controllers/product.controller.js';
 import { getBillingAnalytics } from '../services/billingAnalytics.service.js';
 import { salesByDay } from '../services/analytics.service.js';
 import { createInvoice, voidInvoice } from '../services/billing.service.js';
+import { testDatabaseUri } from '../testDatabase.js';
 
 const response = () => ({
   statusCode: 200,
@@ -30,10 +31,10 @@ const cashCheckout = (product, overrides = {}) => ({
 });
 
 test('POS checkout calculates tax, is idempotent, isolates owners, and voids stock once', {
-  skip: !process.env.MONGO_URI,
+  skip: !testDatabaseUri,
 }, async () => {
   const suffix = randomUUID();
-  await mongoose.connect(process.env.MONGO_URI);
+  await mongoose.connect(testDatabaseUri);
   let ownerId;
   let otherOwnerId;
   try {

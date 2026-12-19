@@ -5,7 +5,7 @@ const REQUIRED = ['name', 'sku', 'price'];
 const OPTIONAL_NUMBERS = ['cost', 'stock', 'min_stock', 'lead_time_days'];
 export const MAX_PRODUCT_ROWS = 5000;
 
-export function parseProductsCsv(text, existingSkus = new Set(), existingBarcodes = new Set()) {
+export function parseProductsCsv(text, existingProducts = []) {
   if (typeof text !== 'string' || !text.trim()) {
     throw new AppError('CSV text is required', 400, 'VALIDATION_ERROR');
   }
@@ -30,19 +30,28 @@ export function parseProductsCsv(text, existingSkus = new Set(), existingBarcode
     throw new AppError(`Missing required column(s): ${missing.join(', ')}`, 400, 'INVALID_CSV');
   }
 
-  const seen = new Set(existingSkus);
-  const seenBarcodes = new Set(existingBarcodes);
+  const productsBySku = new Map(existingProducts.map((product) => [product.sku.toUpperCase(), product]));
+  const productsByBarcode = new Map(existingProducts.filter((product) => product.barcode)
+    .map((product) => [product.barcode, product]));
+  const seen = new Set();
+  const seenBarcodes = new Set();
+  const headers = new Set(Object.keys(records[0]));
   const valid = [];
   const invalid = [];
   records.forEach((row, index) => {
     const sku = String(row.sku ?? '').trim().toUpperCase();
     const barcode = String(row.barcode ?? '').trim();
     const name = String(row.name ?? '').trim();
+    const existing = productsBySku.get(sku);
+    const barcodeOwner = barcode ? productsByBarcode.get(barcode) : null;
     let reason = '';
     if (!name) reason = 'Name is required';
     else if (!sku) reason = 'SKU is required';
-    else if (seen.has(sku)) reason = `SKU already exists: ${sku}`;
-    else if (barcode && seenBarcodes.has(barcode)) reason = `Barcode already exists: ${barcode}`;
+    else if (seen.has(sku)) reason = `Duplicate SKU in file: ${sku}`;
+    else if (barcodeOwner && String(barcodeOwner._id) !== String(existing?._id)) {
+      reason = `Barcode already belongs to SKU ${barcodeOwner.sku}`;
+    }
+    else if (barcode && seenBarcodes.has(barcode)) reason = `Duplicate barcode in file: ${barcode}`;
     else if (barcode.length > 128) reason = 'Barcode must be 128 characters or fewer';
 
     const numbers = {};
@@ -64,6 +73,10 @@ export function parseProductsCsv(text, existingSkus = new Set(), existingBarcode
     if (barcode) seenBarcodes.add(barcode);
     valid.push({
       rowNumber: index + 2,
+      action: existing ? 'update' : 'create',
+      existingProductId: existing ? String(existing._id) : null,
+      providedFields: ['barcode', 'category', 'cost', 'min_stock', 'lead_time_days', 'stock']
+        .filter((field) => headers.has(field)),
       name,
       sku,
       ...(barcode ? { barcode } : {}),

@@ -157,35 +157,53 @@ export const exportProductsCsv = async (req, res) => {
 };
 
 export const importProductsCsv = async (req, res) => {
-  const existing = await Product.find({ owner: req.user._id }).select('sku barcode').lean();
-  const { total, valid, invalid } = parseProductsCsv(
-    req.body?.csv,
-    new Set(existing.map((product) => product.sku.toUpperCase())),
-    new Set(existing.map((product) => product.barcode).filter(Boolean)),
-  );
+  const existing = await Product.find({ owner: req.user._id })
+    .select('name sku barcode category price cost stock minStock leadTimeDays').lean();
+  const { total, valid, invalid } = parseProductsCsv(req.body?.csv, existing);
   const imported = [];
   const errors = [...invalid];
+  let created = 0;
+  let updated = 0;
 
   for (const row of valid) {
-    const { rowNumber, ...productFields } = row;
+    const { rowNumber, action, existingProductId, providedFields, ...productFields } = row;
     let product;
     try {
-      product = await Product.create({ ...productFields, owner: req.user._id });
-      if (product.stock > 0) {
-        await StockMovement.create({
-          owner: req.user._id,
-          product: product._id,
-          sku: product.sku,
-          type: 'opening',
-          quantityDelta: product.stock,
-          quantityBefore: 0,
-          quantityAfter: product.stock,
-          reason: 'Opening stock from product CSV import',
-        });
+      if (action === 'update') {
+        const changes = { name: productFields.name, price: productFields.price };
+        if (providedFields.includes('category')) changes.category = productFields.category;
+        if (providedFields.includes('cost')) changes.cost = productFields.cost;
+        if (providedFields.includes('min_stock')) changes.minStock = productFields.minStock;
+        if (providedFields.includes('lead_time_days')) changes.leadTimeDays = productFields.leadTimeDays;
+        if (providedFields.includes('barcode') && productFields.barcode) changes.barcode = productFields.barcode;
+        const update = { $set: changes };
+        if (providedFields.includes('barcode') && !productFields.barcode) update.$unset = { barcode: 1 };
+        product = await Product.findOneAndUpdate(
+          { _id: existingProductId, owner: req.user._id },
+          update,
+          { returnDocument: 'after', runValidators: true },
+        );
+        if (!product) throw new AppError('A product changed during import. Reload the catalog and retry.', 409, 'PRODUCT_CHANGED');
+        updated += 1;
+      } else {
+        product = await Product.create({ ...productFields, owner: req.user._id });
+        if (product.stock > 0) {
+          await StockMovement.create({
+            owner: req.user._id,
+            product: product._id,
+            sku: product.sku,
+            type: 'opening',
+            quantityDelta: product.stock,
+            quantityBefore: 0,
+            quantityAfter: product.stock,
+            reason: 'Opening stock from product CSV import',
+          });
+        }
+        created += 1;
       }
       imported.push(product);
     } catch (error) {
-      if (product) {
+      if (product && action === 'create') {
         await StockMovement.deleteMany({ owner: req.user._id, product: product._id, type: 'opening' });
         await product.deleteOne();
       }
@@ -199,6 +217,6 @@ export const importProductsCsv = async (req, res) => {
 
   res.status(201).json({
     success: true,
-    data: { total, imported: imported.length, rejected: errors.length, errors: errors.slice(0, 100) },
+    data: { total, imported: imported.length, created, updated, rejected: errors.length, errors: errors.slice(0, 100) },
   });
 };

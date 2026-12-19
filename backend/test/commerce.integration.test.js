@@ -9,15 +9,16 @@ import { StockImport } from '../models/StockImport.js';
 import { StockMovement } from '../models/StockMovement.js';
 import { User } from '../models/User.js';
 import { previewStockCsv, importStockCsv } from '../controllers/supplier.controller.js';
-import { deleteProduct } from '../controllers/product.controller.js';
+import { deleteProduct, importProductsCsv } from '../controllers/product.controller.js';
 import { recordSale } from '../controllers/sale.controller.js';
 import { generateForecasts } from '../services/forecast.service.js';
+import { testDatabaseUri } from '../testDatabase.js';
 
 const response = () => ({ statusCode: 200, body: null, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } });
 
-test('supplier CSV to catalog, sale stock deduction, transaction details, and owner isolation', { skip: !process.env.MONGO_URI }, async () => {
+test('supplier CSV to catalog, sale stock deduction, transaction details, and owner isolation', { skip: !testDatabaseUri }, async () => {
   const suffix = randomUUID(); let ownerId, otherOwnerId;
-  await mongoose.connect(process.env.MONGO_URI);
+  await mongoose.connect(testDatabaseUri);
   try {
     await Promise.all([Product.init(), Sale.init(), StockImport.init()]);
     const [owner, other] = await Promise.all([
@@ -25,6 +26,29 @@ test('supplier CSV to catalog, sale stock deduction, transaction details, and ow
       User.create({ name: 'Other Store', email: `other-${suffix}@retailiq.local`, password: `Other-${suffix}-Pass!` }),
     ]);
     ownerId = owner._id; otherOwnerId = other._id;
+    const catalogCsv = 'name,sku,barcode,price,category,cost,stock,min_stock,lead_time_days\nCatalog Tea,CATALOG-1,CAT-001,10,Beverages,3,6,2,4';
+    const catalogCreate = response();
+    await importProductsCsv({ user: owner, body: { csv: catalogCsv } }, catalogCreate);
+    assert.deepEqual(
+      [catalogCreate.body.data.created, catalogCreate.body.data.updated, catalogCreate.body.data.imported],
+      [1, 0, 1],
+    );
+    const catalogUpdate = response();
+    await importProductsCsv({
+      user: owner,
+      body: { csv: 'name,sku,price,stock\nUpdated Catalog Tea,CATALOG-1,12,99' },
+    }, catalogUpdate);
+    assert.deepEqual(
+      [catalogUpdate.body.data.created, catalogUpdate.body.data.updated, catalogUpdate.body.data.imported],
+      [0, 1, 1],
+    );
+    const catalogProduct = await Product.findOne({ owner: ownerId, sku: 'CATALOG-1' }).lean();
+    assert.deepEqual(
+      [catalogProduct.name, catalogProduct.price, catalogProduct.stock, catalogProduct.barcode, catalogProduct.cost],
+      ['Updated Catalog Tea', 12, 6, 'CAT-001', 3],
+    );
+    assert.equal(await StockMovement.countDocuments({ owner: ownerId, product: catalogProduct._id }), 1);
+
     const firstCsv = 'product_name,sku,barcode,category,purchase_price,selling_price,quantity,reorder_level,supplier,date\nTea 250g,TEA-250,890000000001,Tea,5,12,12,4,Local Foods,2026-12-01';
     const preview = response();
     await previewStockCsv({ user: owner, body: { csv: firstCsv, fileName: 'supplier.csv' } }, preview);

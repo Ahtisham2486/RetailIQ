@@ -151,19 +151,33 @@ test('sales csv: identical rows are flagged and content fingerprints ignore row 
 test('product csv: valid rows are normalized and duplicate SKUs/barcodes are rejected', () => {
   const result = parseProductsCsv(
     'name,sku,barcode,price,stock,lead_time_days\nTea,tea-1,000123,12.5,4,3\nDuplicate,TEA-1,000124,15,0,7\nRice,RICE-5,000123,10,2,5\nInvalid,RICE-6,000126,10,2,0',
-    new Set(['EXISTING']),
-    new Set(['000125']),
+    [{ _id: 'existing-id', sku: 'EXISTING', barcode: '000125' }],
   );
   assert.equal(result.total, 4);
   assert.equal(result.valid.length, 1);
   assert.deepEqual(result.valid[0], {
-    rowNumber: 2, name: 'Tea', sku: 'TEA-1', barcode: '000123', category: 'General',
+    rowNumber: 2, action: 'create', existingProductId: null,
+    providedFields: ['barcode', 'lead_time_days', 'stock'],
+    name: 'Tea', sku: 'TEA-1', barcode: '000123', category: 'General',
     price: 12.5, cost: 0, stock: 4, minStock: 0, leadTimeDays: 3,
   });
   assert.deepEqual(result.invalid.map((row) => row.row), [3, 4, 5]);
-  assert.match(result.invalid[0].reason, /already exists/);
-  assert.match(result.invalid[1].reason, /Barcode already exists/);
+  assert.match(result.invalid[0].reason, /Duplicate SKU/);
+  assert.match(result.invalid[1].reason, /Duplicate barcode/);
   assert.match(result.invalid[2].reason, /lead_time_days/);
+});
+test('product CSV updates a matching SKU and rejects barcodes owned by another product', () => {
+  const existing = { _id: 'product-1', sku: 'TEA-1', barcode: '000123' };
+  const result = parseProductsCsv(
+    'name,sku,barcode,price\nUpdated Tea,tea-1,,15\nRice,RICE-5,000456,10',
+    [existing, { _id: 'product-2', sku: 'OIL-1', barcode: '000456' }],
+  );
+  assert.equal(result.valid.length, 1);
+  assert.equal(result.valid[0].action, 'update');
+  assert.equal(result.valid[0].existingProductId, 'product-1');
+  assert.deepEqual(result.valid[0].providedFields, ['barcode']);
+  assert.equal(result.invalid.length, 1);
+  assert.match(result.invalid[0].reason, /Barcode already belongs to SKU OIL-1/);
 });
 test('product csv: required columns and invalid numeric values are rejected', () => {
   assert.throws(() => parseProductsCsv('name,sku\nTea,TEA-1'), /Missing required column/);

@@ -74,14 +74,13 @@ npm --prefix frontend run test:e2e
 docker compose --env-file .env config --quiet
 ```
 
-Database-backed purchase-order and billing integration tests require the local Compose replica set or another test MongoDB replica set:
+Database-backed auth, commerce, purchase-order, and billing integration tests require a disposable MongoDB replica set. They only run when `RETAILIQ_TEST_MONGO_URI` points to an isolated database whose name ends in `_test`. With the local Compose replica set, the following command derives a separate test database from the local URI, runs the integration tests, and drops only that test database afterward:
 
 ```powershell
-docker compose --env-file .env exec -T backend node --test test/operations.integration.test.js
-docker compose --env-file .env exec -T backend node --test test/billing.integration.test.js
+docker compose --env-file .env run --build --rm --no-deps --entrypoint node backend --input-type=module -e "const uri = new URL(process.env.MONGO_URI); uri.pathname = '/retailiq_audit_test'; process.env.RETAILIQ_TEST_MONGO_URI = uri.href; const { spawnSync } = await import('node:child_process'); let result; try { result = spawnSync(process.execPath, ['--test', 'test/auth.integration.test.js', 'test/commerce.integration.test.js', 'test/operations.integration.test.js', 'test/billing.integration.test.js'], { stdio: 'inherit', env: process.env }); } finally { const mongoose = (await import('mongoose')).default; await mongoose.connect(uri.href); await mongoose.connection.dropDatabase(); await mongoose.disconnect(); } process.exit(result?.status ?? 1);"
 ```
 
-They create temporary test records and clean them up. Never point them at production. Playwright's live demo login checks are skipped unless dedicated disposable test credentials are configured. Google OAuth, physical scanner hardware, payment gateways, legal tax invoice compliance, backups/restoration, and production write workflows require separate validation.
+These tests create temporary users and records and clean up their fixtures; the command then drops only the dedicated `_test` database. Never point tests at production or any database containing user data. Playwright's live login/logout checks are skipped unless dedicated disposable test credentials are configured as `E2E_BASE_URL`, `E2E_DEMO_EMAIL`, and `E2E_DEMO_PASSWORD`. Google OAuth, physical scanner hardware, payment gateways, legal tax invoice compliance, backups/restoration, and production write workflows require separate validation.
 
 For dependency checks:
 
@@ -198,11 +197,11 @@ npm --prefix backend run retail-datasets
 
 | Import | Required columns | Optional/behavior |
 |---|---|---|
-| Product catalog | `name,sku,price` | `barcode,category,cost,stock,min_stock,lead_time_days`; up to 5,000 rows; opening quantities create movements |
+| Product catalog | `name,sku,price` | `barcode,category,cost,stock,min_stock,lead_time_days`; up to 5,000 rows; new products' opening quantities create movements; matching SKUs update only fields present in the file and preserve current stock |
 | Supplier inventory | `product_name,sku,purchase_price,selling_price,quantity` | `barcode,category,supplier/supplier_name,date/purchase_date,reorder_level/min_stock`; accepts common aliases; up to 10,000 rows; adds received quantity but does not create Supplier records |
 | Historical sales | `date,sku,quantity,unit_price` | Extended headings include transaction ID, product name, cost, discount, tax, payment method; up to 50,000 rows and 6 MB at API (browser file picker caps at 5 MB); requires existing SKU and positive whole quantity |
 
-Preview does not write data. Import revalidates; duplicate rows/files are flagged or blocked. Undoing a sales import restores stock and clears saved forecasts that may depend on the batch. All imported data is synthetic and for disposable local/demo accounts.
+Sales and supplier-inventory previews do not write data; their imports revalidate before saving. The Products catalog import validates each row and immediately adds new SKUs or updates matching SKUs. Catalog imports never change stock for existing products; use Inventory adjustments or supplier receipts to change on-hand quantities. Duplicate rows, identifiers, and previously imported files are flagged or blocked. Undoing a sales import restores stock and clears saved forecasts that may depend on the batch. All imported data is synthetic and for disposable local/demo accounts.
 
 ### Data dictionary
 
