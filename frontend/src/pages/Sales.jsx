@@ -99,9 +99,9 @@ export default function Sales() {
         {saleNotice && <p className="success-note" role="status">{saleNotice}</p>}
       </form>
       <h2>Sales import</h2>
-      <p className="small muted"><a href="/sample-data/store_sales_template.csv" download>Download sales CSV template</a> · <a href="/sample-data/store_sales.csv" download>Download 1,120 row interconnected sample dataset</a></p>
+      <p className="small muted"><a href="/sample-data/store_sales_template.csv" download>Download sales CSV template</a> · <a href="/sample-data/store_sales.csv" download>Download 1,120-row interconnected sample dataset</a></p>
       <div className="card">
-        <p className="muted small">CSV columns: <code>date</code> (YYYY-MM-DD), <code>sku</code>, <code>quantity</code>, <code>unit_price</code>. Every SKU must already exist in Products.</p>
+        <p className="muted small">CSV accepts <code>date,sku,quantity,unit_price</code> or the extended sample headers. Every SKU must already exist in Products. Historical imports deduct stock, so import after opening stock is loaded and never re-import the same transactions through POS.</p>
         <input type="file" accept=".csv" disabled={busy} onChange={onFile} />
         <div className="actions">
           <button disabled={!csv || busy} onClick={() => run('/sales/import/preview', setPreview)}>1. Check file</button>

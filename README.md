@@ -253,10 +253,10 @@ The CSV generator can also be run from the host after installing backend depende
 ```powershell
 cd backend
 npm ci
-npm run demo-csv
+npm run retail-datasets
 ```
 
-Import `backend/sample-data/sales_demo.csv` on the Sales page. Its final rows intentionally demonstrate CSV validation errors.
+This creates the interconnected synthetic datasets in [`sample-data/`](./sample-data/). On a disposable local account, use `supplier_inventory.csv` to create the catalog and opening stock, then `sales.csv` to import the 120-day history. The `invalid_sales_import.csv` and `invalid_supplier_import.csv` files are for previewing row validation; do not confirm imports because each contains valid rows too.
 
 ## Deploy for free on Render
 
@@ -295,7 +295,7 @@ Payment methods are recorded only. RetailIQ does not authorize or capture Cash, 
 
 ### 3. Import sales
 
-Open **Sales import**, choose a CSV with `date,sku,quantity,unit_price`, preview it, fix any invalid rows, and import. Dates must be real calendar dates, quantities must be positive, and each SKU must exist in this store's catalog. The included `backend/sample-data/sales_demo.csv` has intentionally invalid sample rows. Exact repeated rows in a file are flagged and require confirmation; a file matching a successful prior import is blocked until that import is undone. **Import history** keeps rejected-row details and lets the owner undo a batch by removing its sales records; saved forecasts are cleared because they may depend on the removed data. Sales imports do not adjust stock.
+Open **Sales import**, choose a CSV with `date,sku,quantity,unit_price` or the supported extended headings, preview it, fix any invalid rows, and import. Dates must be real calendar dates, quantities must be positive, and each SKU must already exist in this store's catalog. Historical imports deduct stock and create stock movements; start with opening stock, and do not also ring those same historical transactions through POS. The included `sample-data/invalid_sales_import.csv` is for previewing validation and contains a valid row, so do not confirm it in a shared or production account. Exact repeated rows in a file are flagged and require confirmation; a file matching a successful prior import is blocked until that import is undone. **Import history** keeps rejected-row details and lets the owner undo a batch by removing its sales records and restoring stock; saved forecasts are cleared because they may depend on the removed data.
 
 ### 4. Manage stock and suppliers
 
@@ -488,7 +488,7 @@ All application endpoints are under `/api`. Private routes require the authentic
 
 For exact request/response shapes, see the route and controller source under `backend/routes/` and `backend/controllers/`. API paths are relative to `/api`; the browser accesses them through the same-origin Nginx proxy.
 
-CSV headers, limits, matching rules, workflows, and the included interconnected Indian retail datasets are described in [CSV workflows](docs/CSV_WORKFLOWS.md). The Sales page includes downloadable sales template/sample links; Inventory includes the supplier dataset link.
+CSV headers, limits, matching rules, workflows, and the included synthetic retail datasets are described in [CSV workflows](docs/CSV_WORKFLOWS.md) and the [sample data dictionary](sample-data/sample_data_dictionary.md). The Sales page includes downloadable sales template/sample links; Inventory includes the supplier dataset link. See also the [presentation summary](PRESENTATION_SUMMARY.md), [feature walkthrough](FEATURE_WALKTHROUGH.md), and [presentation Q&A](PRESENTATION_QA.md).
 
 ## End-to-end feature walkthrough
 
@@ -498,7 +498,7 @@ Start with `docker compose --env-file .env up --build -d`; confirm all four serv
 | --- | --- | --- |
 | Dashboard | Open **Dashboard** and inspect KPIs, billing revenue/count/average, payment mix, daily/monthly billed trends, top billed products, sales trend, categories, inventory health, and the action center. | Invoice metrics reflect issued invoices; voided sales are excluded and billed transactions are counted once in sales totals. |
 | Products | Search and paginate; add a product with opening stock, edit product details, export the catalog, or import a CSV. | Changes persist on refresh and are private to the signed-in account; CSV errors identify rejected rows. |
-| Sales import | Open **Sales import**; preview `backend/sample-data/sales_demo.csv`, inspect valid/invalid rows, import, then review Import history. | Valid rows are imported, repeated uploads are blocked, rejected rows remain reviewable, and the batch can be undone. |
+| Sales import | On a disposable local account, import `sample-data/supplier_inventory.csv`, then preview `sample-data/sales.csv`; use `sample-data/invalid_sales_import.csv` for validation only. | Sales rows deduct stock; repeated uploads are blocked, rejected rows remain reviewable, and an imported batch can be undone with stock restored. |
 | POS checkout | Search a test SKU or barcode, add a product, change quantity/discount/GST, select a payment record, complete checkout, then print/download the invoice. | The API recomputes totals, assigns an owner-scoped invoice number, decrements stock once, creates one linked Sale and a before/after movement per item, and shows the persistent invoice. |
 | Invoice void | Open an issued test invoice, optionally enter a reason, and void it. Try the action again or reload. | Invoice remains marked voided, stock is restored once, reversal movements are preserved, and associated sales are excluded from reporting. |
 | Inventory | Review risk/slow stock; adjust stock with a reason; open movement history. | A valid adjustment changes stock and adds an auditable before/after ledger event. |

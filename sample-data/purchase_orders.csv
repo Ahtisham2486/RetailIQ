@@ -1,0 +1,21 @@
+order_number,supplier_id,sku,product_name,quantity,received_quantity,unit_cost,status,expected_at
+DEMO-PO-001,SUP-001,RICE-5,Basmati Rice 5 kg,12,0,480,ordered,2026-12-25
+DEMO-PO-001,SUP-001,DET-1,Detergent Powder 1 kg,13,0,160,ordered,2026-12-25
+DEMO-PO-001,SUP-001,SHAM-200,Herbal Shampoo 200 ml,14,0,130,ordered,2026-12-25
+DEMO-PO-001,SUP-001,NOOD-70,Instant Noodles 70 g,15,0,12,ordered,2026-12-25
+DEMO-PO-001,SUP-001,CHIPS-50,Masala Chips 50 g,16,0,16,ordered,2026-12-25
+DEMO-PO-002,SUP-002,OIL-1,Sunflower Oil 1 L,12,6,120,partially_received,2026-12-25
+DEMO-PO-002,SUP-002,BISC-12,Glucose Biscuits Family Pack,13,6,45,partially_received,2026-12-25
+DEMO-PO-002,SUP-002,DAL-1,Toor Dal 1 kg,14,7,125,partially_received,2026-12-25
+DEMO-PO-002,SUP-002,COFF-100,Filter Coffee 100 g,15,7,105,partially_received,2026-12-25
+DEMO-PO-002,SUP-002,BAT-2,AA Batteries 2 pack,16,8,34,partially_received,2026-12-25
+DEMO-PO-003,SUP-003,TEA-250,Assam Tea 250 g,12,0,95,draft,2026-12-25
+DEMO-PO-003,SUP-003,JUICE-1,Mango Juice 1 L,13,0,80,draft,2026-12-25
+DEMO-PO-003,SUP-003,SUGAR-1,Sugar 1 kg,14,0,42,draft,2026-12-25
+DEMO-PO-003,SUP-003,PASTE-150,Toothpaste 150 g,15,0,82,draft,2026-12-25
+DEMO-PO-003,SUP-003,PEN-10,Ball Pens 10 pack,16,0,42,draft,2026-12-25
+DEMO-PO-004,SUP-004,SOAP-4,Bath Soap 4 pack,12,12,110,received,2026-12-25
+DEMO-PO-004,SUP-004,SPICE-100,Garam Masala 100 g,13,13,30,received,2026-12-25
+DEMO-PO-004,SUP-004,MILK-1,Toned Milk 1 L,14,14,54,received,2026-12-25
+DEMO-PO-004,SUP-004,CLEAN-500,Floor Cleaner 500 ml,15,15,88,received,2026-12-25
+DEMO-PO-004,SUP-004,BREAD-400,Whole Wheat Bread 400 g,16,16,32,received,2026-12-25

@@ -1,0 +1,21 @@
+name,sku,barcode,price,category,cost,stock,min_stock,lead_time_days
+Basmati Rice 5 kg,RICE-5,8900000000012,620,Grocery,480,150,10,5
+Sunflower Oil 1 L,OIL-1,8900000000029,150,Grocery,120,149,10,7
+Assam Tea 250 g,TEA-250,8900000000036,130,Beverages,95,172,11,3
+Bath Soap 4 pack,SOAP-4,8900000000043,160,Personal Care,110,138,9,6
+Detergent Powder 1 kg,DET-1,8900000000050,210,Household,160,132,9,5
+Glucose Biscuits Family Pack,BISC-12,8900000000067,60,Snacks,45,161,11,7
+Mango Juice 1 L,JUICE-1,8900000000074,110,Beverages,80,170,10,3
+Garam Masala 100 g,SPICE-100,8900000000081,45,Grocery,30,187,11,6
+Herbal Shampoo 200 ml,SHAM-200,8900000000098,180,Personal Care,130,163,10,5
+Toor Dal 1 kg,DAL-1,8900000000104,165,Grocery,125,172,10,7
+Sugar 1 kg,SUGAR-1,8900000000111,52,Grocery,42,163,10,3
+Toned Milk 1 L,MILK-1,8900000000128,64,Dairy,54,128,8,6
+Instant Noodles 70 g,NOOD-70,8900000000135,18,Snacks,12,145,9,5
+Filter Coffee 100 g,COFF-100,8900000000142,145,Beverages,105,157,9,7
+Toothpaste 150 g,PASTE-150,8900000000159,115,Personal Care,82,167,10,3
+Floor Cleaner 500 ml,CLEAN-500,8900000000166,125,Household,88,178,11,6
+Masala Chips 50 g,CHIPS-50,8900000000173,25,Snacks,16,120,8,5
+AA Batteries 2 pack,BAT-2,8900000000180,49,Electronics,34,158,9,7
+Ball Pens 10 pack,PEN-10,8900000000197,60,Stationery,42,228,14,3
+Whole Wheat Bread 400 g,BREAD-400,8900000000203,45,Bakery,32,167,10,6

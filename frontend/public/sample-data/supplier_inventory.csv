@@ -1,21 +1,21 @@
 supplier_id,supplier_name,product_name,sku,barcode,category,purchase_price,selling_price,quantity,reorder_level,purchase_date
-SUP-001,"Shree Ganesh Wholesale","Basmati Rice 5 kg",RICE-5,890100000000000,Grocery,480,620,172,10,2026-06-20
-SUP-002,"Metro Cash & Carry","Sunflower Oil 1 L",OIL-1,890100000000001,Grocery,120,150,171,10,2026-06-20
-SUP-003,"FreshMart Distributors","Assam Tea 250 g",TEA-250,890100000000002,Beverages,95,130,193,11,2026-06-20
-SUP-004,"Bharat Consumer Supply","Bath Soap 4 pack",SOAP-4,890100000000003,Personal Care,110,160,161,9,2026-06-20
-SUP-001,"Shree Ganesh Wholesale","Detergent Powder 1 kg",DET-1,890100000000004,Household,160,210,155,9,2026-06-20
-SUP-002,"Metro Cash & Carry","Glucose Biscuits Family Pack",BISC-12,890100000000005,Snacks,45,60,182,11,2026-06-20
-SUP-003,"FreshMart Distributors","Mango Juice 1 L",JUICE-1,890100000000006,Beverages,80,110,175,10,2026-06-20
-SUP-004,"Bharat Consumer Supply","Garam Masala 100 g",SPICE-100,890100000000007,Grocery,30,45,191,11,2026-06-20
-SUP-001,"Shree Ganesh Wholesale","Herbal Shampoo 200 ml",SHAM-200,890100000000008,Personal Care,130,180,168,10,2026-06-20
-SUP-002,"Metro Cash & Carry","Toor Dal 1 kg",DAL-1,890100000000009,Grocery,125,165,177,10,2026-06-20
-SUP-003,"FreshMart Distributors","Sugar 1 kg",SUGAR-1,890100000000010,Grocery,42,52,168,10,2026-06-20
-SUP-004,"Bharat Consumer Supply","Toned Milk 1 L",MILK-1,890100000000011,Dairy,54,64,135,8,2026-06-20
-SUP-001,"Shree Ganesh Wholesale","Instant Noodles 70 g",NOOD-70,890100000000012,Snacks,12,18,151,9,2026-06-20
-SUP-002,"Metro Cash & Carry","Filter Coffee 100 g",COFF-100,890100000000013,Beverages,105,145,163,9,2026-06-20
-SUP-003,"FreshMart Distributors","Toothpaste 150 g",PASTE-150,890100000000014,Personal Care,82,115,172,10,2026-06-20
-SUP-004,"Bharat Consumer Supply","Floor Cleaner 500 ml",CLEAN-500,890100000000015,Household,88,125,182,11,2026-06-20
-SUP-001,"Shree Ganesh Wholesale","Masala Chips 50 g",CHIPS-50,890100000000016,Snacks,16,25,127,8,2026-06-20
-SUP-002,"Metro Cash & Carry","AA Batteries 2 pack",BAT-2,890100000000017,Electronics,34,49,164,9,2026-06-20
-SUP-003,"FreshMart Distributors","Ball Pens 10 pack",PEN-10,890100000000018,Stationery,42,60,229,14,2026-06-20
-SUP-004,"Bharat Consumer Supply","Whole Wheat Bread 400 g",BREAD-400,890100000000019,Bakery,32,45,172,10,2026-06-20
+SUP-001,Shree Ganesh Wholesale,Basmati Rice 5 kg,RICE-5,8900000000012,Grocery,480,620,150,10,2026-07-21
+SUP-002,Metro Cash and Carry Demo,Sunflower Oil 1 L,OIL-1,8900000000029,Grocery,120,150,149,10,2026-07-21
+SUP-003,FreshMart Distributors Demo,Assam Tea 250 g,TEA-250,8900000000036,Beverages,95,130,172,11,2026-07-21
+SUP-004,Bharat Consumer Supply Demo,Bath Soap 4 pack,SOAP-4,8900000000043,Personal Care,110,160,138,9,2026-07-21
+SUP-001,Shree Ganesh Wholesale,Detergent Powder 1 kg,DET-1,8900000000050,Household,160,210,132,9,2026-07-21
+SUP-002,Metro Cash and Carry Demo,Glucose Biscuits Family Pack,BISC-12,8900000000067,Snacks,45,60,161,11,2026-07-21
+SUP-003,FreshMart Distributors Demo,Mango Juice 1 L,JUICE-1,8900000000074,Beverages,80,110,170,10,2026-07-21
+SUP-004,Bharat Consumer Supply Demo,Garam Masala 100 g,SPICE-100,8900000000081,Grocery,30,45,187,11,2026-07-21
+SUP-001,Shree Ganesh Wholesale,Herbal Shampoo 200 ml,SHAM-200,8900000000098,Personal Care,130,180,163,10,2026-07-21
+SUP-002,Metro Cash and Carry Demo,Toor Dal 1 kg,DAL-1,8900000000104,Grocery,125,165,172,10,2026-07-21
+SUP-003,FreshMart Distributors Demo,Sugar 1 kg,SUGAR-1,8900000000111,Grocery,42,52,163,10,2026-07-21
+SUP-004,Bharat Consumer Supply Demo,Toned Milk 1 L,MILK-1,8900000000128,Dairy,54,64,128,8,2026-07-21
+SUP-001,Shree Ganesh Wholesale,Instant Noodles 70 g,NOOD-70,8900000000135,Snacks,12,18,145,9,2026-07-21
+SUP-002,Metro Cash and Carry Demo,Filter Coffee 100 g,COFF-100,8900000000142,Beverages,105,145,157,9,2026-07-21
+SUP-003,FreshMart Distributors Demo,Toothpaste 150 g,PASTE-150,8900000000159,Personal Care,82,115,167,10,2026-07-21
+SUP-004,Bharat Consumer Supply Demo,Floor Cleaner 500 ml,CLEAN-500,8900000000166,Household,88,125,178,11,2026-07-21
+SUP-001,Shree Ganesh Wholesale,Masala Chips 50 g,CHIPS-50,8900000000173,Snacks,16,25,120,8,2026-07-21
+SUP-002,Metro Cash and Carry Demo,AA Batteries 2 pack,BAT-2,8900000000180,Electronics,34,49,158,9,2026-07-21
+SUP-003,FreshMart Distributors Demo,Ball Pens 10 pack,PEN-10,8900000000197,Stationery,42,60,228,14,2026-07-21
+SUP-004,Bharat Consumer Supply Demo,Whole Wheat Bread 400 g,BREAD-400,8900000000203,Bakery,32,45,167,10,2026-07-21

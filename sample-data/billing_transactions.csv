@@ -1,0 +1,13 @@
+invoice_ref,invoice_date,customer_ref,customer_name,sku,product_name,quantity,unit_price,item_discount,tax_rate,tax_mode,payment_method,subtotal,tax,total,amount_received,change,status
+SAMPLE-ONLY-0001,2026-12-18,DEMO-CUST-001,Demo Customer 01,RICE-5,Basmati Rice 5 kg,1,620.00,1.00,0,exclusive,cash,620.00,0.00,619.00,629.00,10.00,reference-only
+SAMPLE-ONLY-0002,2026-12-18,DEMO-CUST-002,Demo Customer 02,SPICE-100,Garam Masala 100 g,2,45.00,0.00,5,inclusive,upi,90.00,4.29,90.00,90.00,0.00,reference-only
+SAMPLE-ONLY-0003,2026-12-18,DEMO-CUST-003,Demo Customer 03,PASTE-150,Toothpaste 150 g,3,115.00,0.00,12,exclusive,card,345.00,41.40,386.40,386.40,0.00,reference-only
+SAMPLE-ONLY-0004,2026-12-18,DEMO-CUST-004,Demo Customer 04,OIL-1,Sunflower Oil 1 L,1,150.00,0.00,18,inclusive,other,150.00,22.88,150.00,150.00,0.00,reference-only
+SAMPLE-ONLY-0005,2026-12-18,DEMO-CUST-005,Demo Customer 05,SHAM-200,Herbal Shampoo 200 ml,2,180.00,1.00,28,exclusive,cash,360.00,100.52,459.52,469.52,10.00,reference-only
+SAMPLE-ONLY-0006,2026-12-18,DEMO-CUST-006,Demo Customer 06,CLEAN-500,Floor Cleaner 500 ml,3,125.00,0.00,0,inclusive,upi,375.00,0.00,375.00,375.00,0.00,reference-only
+SAMPLE-ONLY-0007,2026-12-18,DEMO-CUST-007,Demo Customer 07,TEA-250,Assam Tea 250 g,1,130.00,0.00,5,exclusive,card,130.00,6.50,136.50,136.50,0.00,reference-only
+SAMPLE-ONLY-0008,2026-12-18,DEMO-CUST-008,Demo Customer 08,DAL-1,Toor Dal 1 kg,2,165.00,0.00,12,inclusive,other,330.00,35.36,330.00,330.00,0.00,reference-only
+SAMPLE-ONLY-0009,2026-12-18,DEMO-CUST-009,Demo Customer 09,CHIPS-50,Masala Chips 50 g,3,25.00,1.00,18,exclusive,cash,75.00,13.32,87.32,97.32,10.00,reference-only
+SAMPLE-ONLY-0010,2026-12-18,DEMO-CUST-010,Demo Customer 10,SOAP-4,Bath Soap 4 pack,1,160.00,0.00,28,inclusive,upi,160.00,35.00,160.00,160.00,0.00,reference-only
+SAMPLE-ONLY-0011,2026-12-18,DEMO-CUST-001,Demo Customer 01,SUGAR-1,Sugar 1 kg,2,52.00,0.00,0,exclusive,card,104.00,0.00,104.00,104.00,0.00,reference-only
+SAMPLE-ONLY-0012,2026-12-18,DEMO-CUST-002,Demo Customer 02,BAT-2,AA Batteries 2 pack,3,49.00,0.00,5,inclusive,other,147.00,7.00,147.00,147.00,0.00,reference-only

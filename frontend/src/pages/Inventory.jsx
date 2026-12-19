@@ -46,7 +46,7 @@ export default function Inventory() {
       </section>
       <section id="supplier-import" className="dashboard-panel">
         <div className="panel-heading"><div><span className="eyebrow">SUPPLIER STOCK RECEIPT</span><h2>Import supplier CSV</h2></div><a href="/sample-data/supplier_inventory.csv" download>Sample dataset</a></div>
-        <p className="small muted">Required columns: product_name, sku, purchase_price, selling_price, quantity. Optional: barcode, category, supplier, date, reorder_level. Existing SKU/barcode receives stock; unmatched products are created.</p>
+        <p className="small muted">Required columns: product_name, sku, purchase_price, selling_price, quantity. Optional: barcode, category, supplier, date, reorder_level. Existing SKU/barcode receives stock; unmatched products are created. The sample inventory is sized for the linked historical sales file; import it first, and do not also import the product-catalog alternative.</p>
         <input type="file" accept=".csv,text/csv" disabled={stockBusy} onChange={stockFile} />
         <button disabled={!stockCsv || stockBusy} onClick={previewStock}>Preview import</button>
         {stockError && <p className="error" role="alert">{stockError}</p>}{stockMessage && <p className="success-note" role="status">{stockMessage}</p>}

@@ -1,0 +1,5 @@
+supplier_id,name,contact_name,email,phone,payment_terms,lead_time_days,notes
+SUP-001,Shree Ganesh Wholesale,Demo Contact 1,orders@shreeganesh.example,,Net 15,5,Synthetic presentation data; create supplier records manually in RetailIQ.
+SUP-002,Metro Cash and Carry Demo,Demo Contact 2,orders@metro-demo.example,,Net 30,7,Synthetic presentation data; create supplier records manually in RetailIQ.
+SUP-003,FreshMart Distributors Demo,Demo Contact 3,orders@freshmart-demo.example,,Due on receipt,3,Synthetic presentation data; create supplier records manually in RetailIQ.
+SUP-004,Bharat Consumer Supply Demo,Demo Contact 4,orders@bharat-demo.example,,Net 15,6,Synthetic presentation data; create supplier records manually in RetailIQ.

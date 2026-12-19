@@ -92,6 +92,10 @@ The authenticated account is the store boundary because the existing application
 
 Voiding is an audited status change, not deletion. The API restores stock once, adds `sale_reversal` movements, marks linked Sale records voided, and excludes them from dashboard and forecast analytics. A repeat void is idempotent. Invoice history query parameters are `page`, `limit`, `q` (invoice/customer/phone), `status` (`issued` or `voided`), `from`, and `to` (date filters are inclusive when supplied as `YYYY-MM-DD`).
 
+### Historical sales CSV imports
+
+`POST /sales/import` revalidates the CSV, stores valid rows as owner-scoped sales, deducts their quantities from existing stock, and creates stock movements. Import only after the catalog and opening stock are set up. Undoing an imported batch removes its sales and movements and restores the deducted stock. Invoice/POS transactions should not also be imported as historical sales.
+
 ## Request headers
 
 - `X-CSRF-Token`: required for state-changing authenticated requests.

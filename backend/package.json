@@ -8,7 +8,6 @@
     "start": "node server.js",
     "test": "node --test",
     "seed": "node --env-file=.env scripts/seed-demo.js",
-    "demo-csv": "node scripts/make-demo-csv.js",
     "retail-datasets": "node scripts/make-retail-datasets.js"
   },
   "dependencies": {

@@ -38,7 +38,7 @@ The owner saves supplier details, creates a draft purchase order with quantities
 
 ### 9. Does a purchase order get sent to a supplier?
 
-No. RetailIQ records the order and receiving workflow, but does not email or transmit a purchase order, process payment, handle invoices, or track shipping. Those are possible integrations for later work.
+No. RetailIQ records the order and receiving workflow, but does not email or transmit a purchase order, process supplier payments, handle supplier invoices, or track shipping. Customer invoices are created separately through the in-person POS; payment gateway integration remains out of scope.
 
 ### 10. Does RetailIQ include checkout or payments?
 

@@ -1,0 +1,7 @@
+sku,name,category,stock,min_stock,status
+RICE-5,Basmati Rice 5 kg,Grocery,8,10,reorder
+OIL-1,Sunflower Oil 1 L,Grocery,8,10,reorder
+TEA-250,Assam Tea 250 g,Beverages,9,11,reorder
+SOAP-4,Bath Soap 4 pack,Personal Care,7,9,reorder
+DET-1,Detergent Powder 1 kg,Household,7,9,reorder
+BISC-12,Glucose Biscuits Family Pack,Snacks,9,11,reorder

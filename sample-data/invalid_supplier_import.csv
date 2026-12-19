@@ -1,0 +1,8 @@
+supplier_id,supplier_name,product_name,sku,barcode,category,purchase_price,selling_price,quantity,reorder_level,purchase_date
+SUP-DEMO,Demo Supplier,Valid preview example,DEMO-VALID-01,8900000000517,Demo,10,20,5,1,2026-12-17
+SUP-DEMO,Demo Supplier,,DEMO-MISSING-NAME,8900000000524,Demo,10,20,5,1,2026-12-17
+SUP-DEMO,Demo Supplier,Invalid price example,DEMO-BAD-PRICE,8900000000531,Demo,not-a-number,20,5,1,2026-12-17
+SUP-DEMO,Demo Supplier,Negative quantity example,DEMO-NEGATIVE-QTY,8900000000548,Demo,10,20,-2,1,2026-12-17
+SUP-DEMO,Demo Supplier,Invalid date example,DEMO-BAD-DATE,8900000000555,Demo,10,20,5,1,not-a-date
+SUP-DEMO,Demo Supplier,Duplicate first row,DEMO-DUPLICATE,8900000000562,Demo,10,20,5,1,2026-12-17
+SUP-DEMO,Demo Supplier,Duplicate second row,DEMO-DUPLICATE,8900000000579,Demo,10,20,5,1,2026-12-17

@@ -1,0 +1,7 @@
+transaction_id,sale_date,sku,product_name,quantity_sold,unit_selling_price,unit_cost_price,discount,tax,payment_method
+PREVIEW-VALID-01,2026-12-17,RICE-5,Basmati Rice 5 kg,1,620,480,0,0,cash
+PREVIEW-BAD-DATE,2026-13-45,RICE-5,Basmati Rice 5 kg,1,620,480,0,0,cash
+PREVIEW-NEGATIVE-QTY,2026-12-17,RICE-5,Basmati Rice 5 kg,-2,620,480,0,0,cash
+PREVIEW-UNKNOWN-SKU,2026-12-17,GHOST-999,Unknown SKU example,1,99,50,0,0,cash
+PREVIEW-BAD-PRICE,2026-12-17,RICE-5,Basmati Rice 5 kg,1,not-a-number,480,0,0,cash
+PREVIEW-NEGATIVE-DISCOUNT,2026-12-17,RICE-5,Basmati Rice 5 kg,1,620,480,-1,0,cash
